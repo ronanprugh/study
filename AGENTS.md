@@ -23,6 +23,7 @@ A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/s
 
 ```
 app/                  routes (all under basePath /study)
+  account               change password (signs out other sessions)
   api/sets/[id]/export  CSV download
   sets/[id]/{flashcards,learn,match,edit}
 components/           client UI (study modes, editor, importer)

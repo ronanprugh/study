@@ -4,10 +4,15 @@ import { timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { users, type User } from "@/db/schema";
 import { getDummyHash, hashPassword, verifyPassword } from "./password";
-import { createSession, destroySession } from "./session";
-import { loginSchema, signupSchema } from "./validation";
+import {
+  createSession,
+  destroySession,
+  requireUser,
+  revokeOtherSessions,
+} from "./session";
+import { changePasswordSchema, loginSchema, signupSchema } from "./validation";
 
 export type AuthFormState = {
   error?: string;
@@ -17,6 +22,23 @@ export type AuthFormState = {
 
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 5 * 60 * 1000;
+
+function isLocked(user: User): boolean {
+  return !!user.lockedUntil && user.lockedUntil > new Date();
+}
+
+/** Counts a wrong password; locks the account after too many in a row. */
+async function recordFailedAttempt(user: User): Promise<void> {
+  const failed = user.failedLoginCount + 1;
+  const lock = failed >= MAX_FAILED_LOGINS;
+  await db
+    .update(users)
+    .set({
+      failedLoginCount: lock ? 0 : failed,
+      lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MS) : null,
+    })
+    .where(eq(users.id, user.id));
+}
 
 function firstErrors(issues: { path: PropertyKey[]; message: string }[]) {
   const out: Record<string, string> = {};
@@ -114,7 +136,7 @@ export async function login(
     return invalid;
   }
 
-  if (user.lockedUntil && user.lockedUntil > new Date()) {
+  if (isLocked(user)) {
     return {
       error: "Too many failed attempts. Try again in a few minutes.",
       values: { username },
@@ -123,15 +145,7 @@ export async function login(
 
   const ok = await verifyPassword(parsed.data.password, user.passwordHash);
   if (!ok) {
-    const failed = user.failedLoginCount + 1;
-    const lock = failed >= MAX_FAILED_LOGINS;
-    await db
-      .update(users)
-      .set({
-        failedLoginCount: lock ? 0 : failed,
-        lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MS) : null,
-      })
-      .where(eq(users.id, user.id));
+    await recordFailedAttempt(user);
     return invalid;
   }
 
@@ -149,4 +163,54 @@ export async function login(
 export async function logout(): Promise<void> {
   await destroySession();
   redirect("/login");
+}
+
+export type ChangePasswordState = {
+  error?: string;
+  fieldErrors?: Partial<Record<string, string>>;
+  success?: boolean;
+} | null;
+
+export async function changePassword(
+  _prev: ChangePasswordState,
+  formData: FormData,
+): Promise<ChangePasswordState> {
+  const sessionUser = await requireUser();
+  const parsed = changePasswordSchema.safeParse({
+    current: formData.get("current"),
+    password: formData.get("password"),
+    confirm: formData.get("confirm"),
+  });
+  if (!parsed.success) {
+    return { fieldErrors: firstErrors(parsed.error.issues) };
+  }
+
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, sessionUser.id))
+    .limit(1);
+  if (!user) return { error: "Account not found." };
+
+  // Wrong guesses here count toward the same lockout as logins, so a
+  // hijacked session can't be used to brute-force the password.
+  if (isLocked(user)) {
+    return { error: "Too many failed attempts. Try again in a few minutes." };
+  }
+  const ok = await verifyPassword(parsed.data.current, user.passwordHash);
+  if (!ok) {
+    await recordFailedAttempt(user);
+    return { fieldErrors: { current: "That's not your current password." } };
+  }
+
+  await db
+    .update(users)
+    .set({
+      passwordHash: await hashPassword(parsed.data.password),
+      failedLoginCount: 0,
+      lockedUntil: null,
+    })
+    .where(eq(users.id, user.id));
+  await revokeOtherSessions(user.id);
+  return { success: true };
 }

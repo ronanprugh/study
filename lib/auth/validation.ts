@@ -32,3 +32,18 @@ export const loginSchema = z.object({
   username: z.string().trim().toLowerCase().min(1, "Enter your username."),
   password: z.string().min(1, "Enter your password."),
 });
+
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, "Enter your current password."),
+    password: passwordSchema,
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, {
+    message: "Passwords don't match.",
+    path: ["confirm"],
+  })
+  .refine((v) => v.password !== v.current, {
+    message: "Pick a password different from your current one.",
+    path: ["password"],
+  });

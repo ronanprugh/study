@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { BASE_PATH } from "@/lib/base-path";
@@ -48,6 +48,21 @@ export async function destroySession(): Promise<void> {
     await db.delete(sessions).where(eq(sessions.id, hashToken(token)));
   }
   jar.delete({ name: SESSION_COOKIE, path: BASE_PATH });
+}
+
+/**
+ * Signs the user out everywhere except this browser (e.g. after a password
+ * change, so a stolen session can't outlive the old password).
+ */
+export async function revokeOtherSessions(userId: string): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  await db
+    .delete(sessions)
+    .where(
+      token
+        ? and(eq(sessions.userId, userId), ne(sessions.id, hashToken(token)))
+        : eq(sessions.userId, userId),
+    );
 }
 
 export type SessionUser = { id: string; username: string };

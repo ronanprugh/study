@@ -55,9 +55,13 @@ export default async function RootLayout({
                 >
                   New set
                 </Link>
-                <span className="hidden px-2 text-stone-500 md:inline">
-                  @{user.username}
-                </span>
+                <Link
+                  href="/account"
+                  className="btn-ghost max-w-40 font-normal"
+                  title="Account settings"
+                >
+                  <span className="truncate">@{user.username}</span>
+                </Link>
                 <form action={logout}>
                   <button type="submit" className="btn-ghost">
                     Log out
