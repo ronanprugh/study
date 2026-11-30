@@ -36,6 +36,9 @@ function Landing() {
         <Link href="/login" className="btn-secondary px-6">
           Log in
         </Link>
+        <Link href="/public" className="btn-ghost px-4">
+          Browse public sets →
+        </Link>
       </div>
       <ul className="mt-14 grid gap-3 sm:grid-cols-3">
         {modes.map((m) => (
@@ -104,6 +107,7 @@ export default async function HomePage() {
             cardCount: s.cardCount,
             masteredCount: s.masteredCount,
             learningCount: s.learningCount,
+            isPublic: s.isPublic,
             activity: s.lastStudiedAt
               ? `Studied ${timeAgo(s.lastStudiedAt, now)}`
               : `Created ${timeAgo(s.updatedAt, now)}`,

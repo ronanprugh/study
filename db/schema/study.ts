@@ -1,4 +1,6 @@
 import {
+  type AnyPgColumn,
+  boolean,
   index,
   integer,
   pgTable,
@@ -17,6 +19,13 @@ export const studySets = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
+    /** Listed on /public, where anyone can view it and save a copy. */
+    isPublic: boolean("is_public").notNull().default(false),
+    /** The public set this one was copied from, if any. */
+    sourceSetId: uuid("source_set_id").references(
+      (): AnyPgColumn => studySets.id,
+      { onDelete: "set null" },
+    ),
     /** Fastest completed Match round, in milliseconds. */
     bestMatchMs: integer("best_match_ms"),
     lastStudiedAt: timestamp("last_studied_at", { withTimezone: true }),
@@ -27,7 +36,11 @@ export const studySets = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("study_sets_user_idx").on(t.userId)],
+  (t) => [
+    index("study_sets_user_idx").on(t.userId),
+    index("study_sets_public_idx").on(t.isPublic, t.updatedAt),
+    index("study_sets_source_idx").on(t.userId, t.sourceSetId),
+  ],
 );
 
 export const CARD_STATUSES = ["new", "learning", "mastered"] as const;

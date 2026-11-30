@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { CARD_STATUSES, cards, studySets, type CardStatus } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { RECENT_RESULTS_LIMIT } from "@/lib/study/accuracy";
+import { findCopy, getPublicSet } from "./queries";
 import { setInputSchema, type SetInput } from "./validation";
 
 export type SaveSetResult = { error: string } | undefined;
@@ -31,19 +32,27 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-export async function createSet(input: SetInput): Promise<SaveSetResult> {
-  const user = await requireUser();
-  const parsed = setInputSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+type ParsedSet = ReturnType<typeof setInputSchema.parse>;
 
-  const { title, description } = parsed.data;
+/** Inserts a set and its cards for `userId`; returns the new set's id. */
+async function insertSet(
+  userId: string,
+  data: ParsedSet,
+  extra: { isPublic?: boolean; sourceSetId?: string } = {},
+): Promise<string> {
   const [set] = await db
     .insert(studySets)
-    .values({ userId: user.id, title, description })
+    .values({
+      userId,
+      title: data.title,
+      description: data.description,
+      isPublic: extra.isPublic ?? false,
+      sourceSetId: extra.sourceSetId ?? null,
+    })
     .returning({ id: studySets.id });
 
   try {
-    const rows = parsed.data.cards.map((c, i) => ({
+    const rows = data.cards.map((c, i) => ({
       setId: set.id,
       position: i,
       term: c.term,
@@ -59,9 +68,83 @@ export async function createSet(input: SetInput): Promise<SaveSetResult> {
     await db.delete(studySets).where(eq(studySets.id, set.id));
     throw err;
   }
+  return set.id;
+}
 
+export async function createSet(input: SetInput): Promise<SaveSetResult> {
+  const user = await requireUser();
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const id = await insertSet(user.id, parsed.data);
   revalidatePath("/");
-  redirect(`/sets/${set.id}`);
+  redirect(`/sets/${id}`);
+}
+
+export type ImportSetResult = { id: string } | { error: string };
+
+/**
+ * Creates one set without redirecting, for bulk import (the client calls
+ * this once per file so each request stays under the body size limit).
+ */
+export async function importSet(
+  input: SetInput,
+  options: { isPublic?: boolean } = {},
+): Promise<ImportSetResult> {
+  const user = await requireUser();
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const id = await insertSet(user.id, parsed.data, {
+    isPublic: options.isPublic === true,
+  });
+  revalidatePath("/");
+  if (options.isPublic) revalidatePath("/public");
+  return { id };
+}
+
+/** Lists a set on /public, or takes it off. */
+export async function setSetPublic(
+  setId: string,
+  isPublic: boolean,
+): Promise<void> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  await db.update(studySets).set({ isPublic }).where(eq(studySets.id, setId));
+  revalidatePath(`/sets/${setId}`);
+  revalidatePath("/public");
+  revalidatePath(`/public/${setId}`);
+  revalidatePath("/");
+}
+
+/**
+ * Saves a private copy of a public set to the signed-in user's sets (with
+ * fresh progress) and opens it. Reuses an existing copy; opening your own
+ * set just goes to it.
+ */
+export async function copySet(sourceId: string): Promise<void> {
+  const user = await requireUser();
+  const source = await getPublicSet(sourceId);
+  if (!source) throw new Error("That set isn't public.");
+  if (source.userId === user.id) redirect(`/sets/${source.id}`);
+
+  const existing = await findCopy(user.id, source.id);
+  if (existing) redirect(`/sets/${existing}`);
+
+  const id = await insertSet(
+    user.id,
+    {
+      title: source.title,
+      description: source.description,
+      cards: source.cards.map((c) => ({
+        term: c.term,
+        definition: c.definition,
+        termImage: c.termImage,
+        definitionImage: c.definitionImage,
+      })),
+    },
+    { sourceSetId: source.id },
+  );
+  revalidatePath("/");
+  redirect(`/sets/${id}`);
 }
 
 export async function updateSet(

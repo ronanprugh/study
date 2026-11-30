@@ -5,6 +5,8 @@ Flashcard study sets at **[ronanprugh.com/study](https://ronanprugh.com/study)**
 - **Accounts:** username + password sign-up and login (optionally gated by a sign-up code).
 - **Study sets:** create, edit (reorder, swap sides), delete, export to CSV.
 - **Import:** upload a **CSV/TSV** or **HTML** file (or paste text), preview it, tweak the cards, then save. Templates are on the import page and in [`public/templates/`](public/templates).
+- **Bulk import:** pick or drop several files, or a whole folder (subfolders included). Each file becomes its own set; review titles, skip files, optionally make them all public, then create them in one go.
+- **Public sets:** any set can be switched to Public. [`/public`](https://ronanprugh.com/study/public) lists public sets for anyone, even logged out, with search. Signed-in users can **save a copy** to study it with their own progress.
 - **Study modes:**
   - **Flashcards:** flip cards, sort into "know it" / "still learning", then re-run just the ones you missed.
   - **Learn:** multiple choice, then type the answer; a card is mastered after both.

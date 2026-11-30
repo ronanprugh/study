@@ -10,8 +10,8 @@ export default async function ImportPage() {
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Import a study set</h1>
       <p className="mt-1 mb-6 text-sm text-stone-500">
-        Upload a CSV or HTML file. You can review and edit every card before
-        it’s saved.
+        Upload CSV or HTML files, or a whole folder. One file opens for review
+        and editing; several become one set each.
       </p>
       <Importer />
     </div>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CardFace } from "@/components/card-face";
 import { ProgressBar, ProgressLegend } from "@/components/progress-bar";
 import { MasteryToggle } from "@/components/mastery-toggle";
+import { VisibilityToggle } from "@/components/visibility-toggle";
 import { DangerActions } from "@/components/set-actions-menu";
 import { requireUser } from "@/lib/auth/session";
 import { withBase } from "@/lib/base-path";
@@ -161,7 +162,11 @@ export default async function SetPage({ params }: Params) {
         </div>
       </section>
 
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-6">
+        <VisibilityToggle setId={set.id} isPublic={set.isPublic} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
         <Link href={`/sets/${set.id}/edit`} className="btn-secondary">
           Edit
         </Link>

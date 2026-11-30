@@ -43,6 +43,9 @@ export default async function RootLayout({
             </Link>
             {user ? (
               <nav className="flex items-center gap-1 text-sm">
+                <Link href="/public" className="btn-ghost">
+                  Public
+                </Link>
                 <Link
                   href="/import"
                   className="btn-ghost hidden sm:inline-flex"
@@ -70,6 +73,9 @@ export default async function RootLayout({
               </nav>
             ) : (
               <nav className="flex items-center gap-1 text-sm">
+                <Link href="/public" className="btn-ghost">
+                  Public
+                </Link>
                 <Link href="/login" className="btn-ghost">
                   Log in
                 </Link>

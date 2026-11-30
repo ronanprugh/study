@@ -1,22 +1,24 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { BulkImport, type BulkItem } from "./bulk-import";
 import { CardFace } from "./card-face";
 import { SetEditor } from "./set-editor";
 import { createSet } from "@/lib/sets/actions";
-import { MAX_CARDS } from "@/lib/sets/validation";
 import { withBase } from "@/lib/base-path";
-import { parseImport, type ImportFormat, type ParseResult } from "@/lib/import";
-import { prepareImages } from "@/lib/import/shrink-images";
-
-// Generous because HTML exports can embed images; those are shrunk before
-// saving (see prepareImages).
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
+import type { ImportFormat, ParseResult } from "@/lib/import";
+import {
+  displayPath,
+  filesFromDrop,
+  selectImportable,
+} from "@/lib/import/files";
+import { loadImport, MAX_FILE_BYTES } from "@/lib/import/load";
 
 type Parsed = ParseResult & { source: string };
 
 export function Importer() {
   const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [bulk, setBulk] = useState<BulkItem[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -24,19 +26,11 @@ export function Importer() {
   const [pasteFormat, setPasteFormat] = useState<ImportFormat | "auto">("auto");
   const [preparing, setPreparing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
 
   const handle = async (name: string, text: string, format?: ImportFormat) => {
     setError(null);
-    const parsedResult = parseImport(name, text, format);
-    let result = parsedResult;
-    if (parsedResult.cards.some((c) => c.termImage || c.definitionImage)) {
-      setPreparing(true);
-      try {
-        result = await prepareImages(parsedResult);
-      } finally {
-        setPreparing(false);
-      }
-    }
+    const result = await loadImport(name, text, format, setPreparing);
     if (result.cards.length === 0) {
       setParsed(null);
       setError(
@@ -45,22 +39,84 @@ export function Importer() {
       );
       return;
     }
-    if (result.cards.length > MAX_CARDS) {
-      result.warnings.push(
-        `Only the first ${MAX_CARDS} of ${result.cards.length} cards were kept.`,
-      );
-      result.cards = result.cards.slice(0, MAX_CARDS);
-    }
     setParsed({ ...result, source: name });
   };
 
-  const readFile = async (file: File) => {
-    if (file.size > MAX_FILE_BYTES) {
-      setError("That file is over 20 MB.");
+  /** One file opens the review/editor; several (or a folder) go to bulk. */
+  const readFiles = async (all: File[]) => {
+    setError(null);
+    const { files, skipped } = selectImportable(all);
+    if (files.length === 0) {
+      setError(
+        all.length > 0
+          ? "None of those files can be imported. Use .csv, .tsv, .txt or .html files."
+          : "No files found.",
+      );
       return;
     }
-    await handle(file.name, await file.text());
+    if (files.length === 1 && skipped === 0) {
+      const file = files[0];
+      if (file.size > MAX_FILE_BYTES) {
+        setError("That file is over 20 MB.");
+        return;
+      }
+      await handle(file.name, await file.text());
+      return;
+    }
+    setPreparing(true);
+    const items: BulkItem[] = [];
+    try {
+      for (const [i, file] of files.entries()) {
+        const fileName = displayPath(file);
+        if (file.size > MAX_FILE_BYTES) {
+          items.push({
+            key: `${i}`,
+            fileName,
+            result: null,
+            problem: "Over 20 MB.",
+          });
+          continue;
+        }
+        const result = await loadImport(file.name, await file.text());
+        items.push({
+          key: `${i}`,
+          fileName,
+          result,
+          problem:
+            result.cards.length === 0
+              ? (result.warnings[0] ?? "No flashcards found.")
+              : undefined,
+        });
+      }
+    } finally {
+      setPreparing(false);
+    }
+    if (skipped > 0) {
+      setError(
+        `Skipped ${skipped} file${skipped === 1 ? "" : "s"} that ${skipped === 1 ? "isn't" : "aren't"} .csv, .tsv, .txt or .html.`,
+      );
+    }
+    setBulk(items);
   };
+
+  if (bulk) {
+    return (
+      <div className="space-y-4">
+        {error ? (
+          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {error}
+          </p>
+        ) : null}
+        <BulkImport
+          items={bulk}
+          onCancel={() => {
+            setBulk(null);
+            setError(null);
+          }}
+        />
+      </div>
+    );
+  }
 
   if (parsed && editing) {
     return (
@@ -168,8 +224,8 @@ export function Importer() {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          const file = e.dataTransfer.files[0];
-          if (file) void readFile(file);
+          const dt = e.dataTransfer;
+          void filesFromDrop(dt).then(readFiles);
         }}
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition ${
           dragging ? "border-teal-600 bg-teal-50" : "border-stone-300 bg-white"
@@ -179,26 +235,53 @@ export function Importer() {
           ⬆︎
         </div>
         <p className="mt-2 font-semibold" aria-live="polite">
-          {preparing ? "Preparing images…" : "Drop a CSV or HTML file here"}
+          {preparing ? "Reading files…" : "Drop files or a folder here"}
         </p>
-        <p className="mt-1 text-sm text-stone-500">.csv, .tsv, .txt, .html</p>
-        <button
-          type="button"
-          className="btn-primary mt-4"
-          onClick={() => fileRef.current?.click()}
-        >
-          Choose file
-        </button>
+        <p className="mt-1 text-sm text-stone-500">
+          .csv, .tsv, .txt, .html. Several files become several sets.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={preparing}
+            onClick={() => fileRef.current?.click()}
+          >
+            Choose files
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={preparing}
+            onClick={() => folderRef.current?.click()}
+          >
+            Choose folder
+          </button>
+        </div>
         <input
           ref={fileRef}
           type="file"
+          multiple
           accept=".csv,.tsv,.txt,.html,.htm,text/csv,text/html,text/plain"
           className="sr-only"
-          aria-label="Choose a file to import"
+          aria-label="Choose files to import"
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void readFile(file);
+            const files = Array.from(e.target.files ?? []);
             e.target.value = "";
+            void readFiles(files);
+          }}
+        />
+        <input
+          ref={folderRef}
+          type="file"
+          multiple
+          className="sr-only"
+          aria-label="Choose a folder to import"
+          {...{ webkitdirectory: "" }}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void readFiles(files);
           }}
         />
       </div>

@@ -11,6 +11,7 @@ export type SetListItem = {
   cardCount: number;
   masteredCount: number;
   learningCount: number;
+  isPublic: boolean;
   /** Pre-formatted on the server so it doesn't mismatch on hydration. */
   activity: string;
 };
@@ -56,9 +57,16 @@ export function SetList({ sets }: { sets: SetListItem[] }) {
                   href={`/sets/${s.id}`}
                   className="surface group flex h-full flex-col p-4 transition hover:-translate-y-0.5 hover:border-teal-600/50 hover:shadow-md"
                 >
-                  <h2 className="line-clamp-2 font-semibold group-hover:text-teal-800">
-                    {s.title}
-                  </h2>
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="line-clamp-2 font-semibold group-hover:text-teal-800">
+                      {s.title}
+                    </h2>
+                    {s.isPublic ? (
+                      <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800">
+                        Public
+                      </span>
+                    ) : null}
+                  </div>
                   {s.description ? (
                     <p className="mt-1 line-clamp-2 text-sm text-stone-500">
                       {s.description}

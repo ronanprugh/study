@@ -21,12 +21,15 @@ A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/s
 - **Auth:** Hand-rolled username/password (no Auth.js). scrypt password hashes (`lib/auth/password.ts`); opaque session tokens in an httpOnly cookie scoped to `/study`, stored SHA-256-hashed in `sessions` (`lib/auth/session.ts`). Pages call `requireUser()`; every query filters by the signed-in user's id.
 - **Card images:** optional `termImage` / `definitionImage` per card, stored as links only (`https://` or `data:image/…;base64`), never uploaded or hosted. The allow-list and size cap live in `lib/images.ts` and are enforced in zod validation. Render them with `components/card-face.tsx` (plain `<img>`, `referrerPolicy="no-referrer"`). A side may be image-only, so anything that needs text (Learn's typed stage) must check `writtenQuestion()` in `lib/study/learn.ts`.
 - **Progress:** `cards.status` (new → learning → mastered; users can also set mastered by hand via `setCardMastered`), lifetime `times_correct`/`times_incorrect`, and `recent_results`: the last 20 graded answers as a "1"/"0" string, appended in SQL by `recordResults` whenever a result has `correct` set (Learn and Quiz do; Flashcards self-sorting doesn't). Record an answer once, when the user moves on, so "I was right" overrides don't leave a miss behind.
+- **Public sets:** `study_sets.is_public`. Only `listPublicSets` / `getPublicSet` (lib/sets/queries.ts) may read other users' sets, and they always filter on `is_public`; everything else goes through the owner-scoped `getSet`. "Save a copy" (`copySet`) makes a private copy with `source_set_id` pointing at the original, reusing an existing copy if there is one.
+- **Bulk import:** the client parses each file (`lib/import/load.ts`, folders via `lib/import/files.ts`) and calls the `importSet` action once per set so each request stays under the ~4 MB body limit.
 - **Quiz:** a direction (answer with term or definition) is only available if every card's answer on that side is text under `QUIZ_MAX_ANSWER_LENGTH` (100) characters — see `lib/study/quiz.ts`.
 - **Package manager:** pnpm.
 
 ```
 app/                  routes (all under basePath /study)
   account               change password (signs out other sessions)
+  public, public/[id]   public set list + read-only view (no login needed)
   api/sets/[id]/export  CSV download
   sets/[id]/{flashcards,learn,match,quiz,edit}
 components/           client UI (study modes, editor, importer)
