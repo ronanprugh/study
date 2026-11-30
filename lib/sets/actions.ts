@@ -1,0 +1,211 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { CARD_STATUSES, cards, studySets, type CardStatus } from "@/db/schema";
+import { requireUser } from "@/lib/auth/session";
+import { setInputSchema, type SetInput } from "./validation";
+
+export type SaveSetResult = { error: string } | undefined;
+
+const INSERT_CHUNK = 500;
+
+async function ownedSetOrThrow(userId: string, setId: string) {
+  const [set] = await db
+    .select({ id: studySets.id })
+    .from(studySets)
+    .where(and(eq(studySets.id, setId), eq(studySets.userId, userId)))
+    .limit(1);
+  if (!set) throw new Error("Set not found.");
+  return set;
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
+export async function createSet(input: SetInput): Promise<SaveSetResult> {
+  const user = await requireUser();
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const { title, description } = parsed.data;
+  const [set] = await db
+    .insert(studySets)
+    .values({ userId: user.id, title, description })
+    .returning({ id: studySets.id });
+
+  try {
+    const rows = parsed.data.cards.map((c, i) => ({
+      setId: set.id,
+      position: i,
+      term: c.term,
+      definition: c.definition,
+    }));
+    for (const part of chunk(rows, INSERT_CHUNK)) {
+      await db.insert(cards).values(part);
+    }
+  } catch (err) {
+    // No interactive transactions on neon-http: undo the set by hand.
+    await db.delete(studySets).where(eq(studySets.id, set.id));
+    throw err;
+  }
+
+  revalidatePath("/");
+  redirect(`/sets/${set.id}`);
+}
+
+export async function updateSet(
+  setId: string,
+  input: SetInput,
+): Promise<SaveSetResult> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  // Only trust card ids that already belong to this set; anything else is
+  // treated as a new card (so a forged id can't touch another user's card).
+  const existing = await db
+    .select({ id: cards.id })
+    .from(cards)
+    .where(eq(cards.setId, setId));
+  const existingIds = new Set(existing.map((c) => c.id));
+
+  const rows = parsed.data.cards.map((c, i) => ({
+    ...(c.id && existingIds.has(c.id) ? { id: c.id } : {}),
+    setId,
+    position: i,
+    term: c.term,
+    definition: c.definition,
+  }));
+  const keptIds = rows.flatMap((r) => ("id" in r && r.id ? [r.id] : []));
+
+  // Upsert first, then delete removed cards, so a failure part-way never
+  // loses data.
+  for (const part of chunk(rows, INSERT_CHUNK)) {
+    await db
+      .insert(cards)
+      .values(part)
+      .onConflictDoUpdate({
+        target: cards.id,
+        set: {
+          position: sql`excluded.position`,
+          term: sql`excluded.term`,
+          definition: sql`excluded.definition`,
+        },
+      });
+  }
+  // Delete only previously-existing cards the user removed (newly inserted
+  // rows got fresh ids and are never in `existingIds`).
+  const keep = new Set(keptIds);
+  const removed = [...existingIds].filter((id) => !keep.has(id));
+  if (removed.length > 0) {
+    await db
+      .delete(cards)
+      .where(and(eq(cards.setId, setId), inArray(cards.id, removed)));
+  }
+
+  await db
+    .update(studySets)
+    .set({
+      title: parsed.data.title,
+      description: parsed.data.description,
+      updatedAt: new Date(),
+    })
+    .where(eq(studySets.id, setId));
+
+  revalidatePath("/");
+  revalidatePath(`/sets/${setId}`);
+  redirect(`/sets/${setId}`);
+}
+
+export async function deleteSet(setId: string): Promise<void> {
+  const user = await requireUser();
+  await db
+    .delete(studySets)
+    .where(and(eq(studySets.id, setId), eq(studySets.userId, user.id)));
+  revalidatePath("/");
+  redirect("/");
+}
+
+export async function resetProgress(setId: string): Promise<void> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  await db
+    .update(cards)
+    .set({
+      status: "new",
+      timesCorrect: 0,
+      timesIncorrect: 0,
+      lastReviewedAt: null,
+    })
+    .where(eq(cards.setId, setId));
+  revalidatePath(`/sets/${setId}`);
+  revalidatePath("/");
+}
+
+export type CardResult = {
+  cardId: string;
+  status: CardStatus;
+  /** Whether this review counts as a correct or incorrect answer. */
+  correct?: boolean;
+};
+
+/**
+ * Persist study results for one or more cards in a set. Deliberately doesn't
+ * revalidate: study modes keep their own state, and every page is rendered
+ * per-request (session cookie), so the next navigation shows fresh data.
+ */
+export async function recordResults(
+  setId: string,
+  results: CardResult[],
+): Promise<void> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  const now = new Date();
+  for (const r of results.slice(0, 500)) {
+    if (!CARD_STATUSES.includes(r.status)) continue;
+    await db
+      .update(cards)
+      .set({
+        status: r.status,
+        lastReviewedAt: now,
+        ...(r.correct === true
+          ? { timesCorrect: sql`${cards.timesCorrect} + 1` }
+          : r.correct === false
+            ? { timesIncorrect: sql`${cards.timesIncorrect} + 1` }
+            : {}),
+      })
+      .where(and(eq(cards.id, r.cardId), eq(cards.setId, setId)));
+  }
+  await db
+    .update(studySets)
+    .set({ lastStudiedAt: now })
+    .where(eq(studySets.id, setId));
+}
+
+/** Records a Match time; returns the (possibly new) best time. */
+export async function saveMatchTime(
+  setId: string,
+  ms: number,
+): Promise<number> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  const time = Math.max(0, Math.round(ms));
+  const [row] = await db
+    .update(studySets)
+    .set({
+      lastStudiedAt: new Date(),
+      bestMatchMs: sql`least(coalesce(${studySets.bestMatchMs}, ${time}), ${time})`,
+    })
+    .where(eq(studySets.id, setId))
+    .returning({ best: studySets.bestMatchMs });
+  return row?.best ?? time;
+}

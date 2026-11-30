@@ -1,0 +1,268 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { SetEditor } from "./set-editor";
+import { createSet } from "@/lib/sets/actions";
+import { MAX_CARDS } from "@/lib/sets/validation";
+import { withBase } from "@/lib/base-path";
+import { parseImport, type ImportFormat, type ParseResult } from "@/lib/import";
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+type Parsed = ParseResult & { source: string };
+
+export function Importer() {
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [pasteFormat, setPasteFormat] = useState<ImportFormat | "auto">("auto");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handle = (name: string, text: string, format?: ImportFormat) => {
+    setError(null);
+    const result = parseImport(name, text, format);
+    if (result.cards.length === 0) {
+      setParsed(null);
+      setError(
+        result.warnings[0] ??
+          "No flashcards found. Check the file matches one of the templates.",
+      );
+      return;
+    }
+    if (result.cards.length > MAX_CARDS) {
+      result.warnings.push(
+        `Only the first ${MAX_CARDS} of ${result.cards.length} cards were kept.`,
+      );
+      result.cards = result.cards.slice(0, MAX_CARDS);
+    }
+    setParsed({ ...result, source: name });
+  };
+
+  const readFile = async (file: File) => {
+    if (file.size > MAX_FILE_BYTES) {
+      setError("That file is over 5 MB.");
+      return;
+    }
+    handle(file.name, await file.text());
+  };
+
+  if (parsed && editing) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="btn-ghost -ml-3 mb-4 text-sm"
+          onClick={() => setEditing(false)}
+        >
+          ← Back to preview
+        </button>
+        <SetEditor
+          submitLabel="Create set"
+          onSave={createSet}
+          initial={{
+            title: parsed.title ?? "",
+            description: parsed.description ?? "",
+            cards: parsed.cards,
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (parsed) {
+    return (
+      <div>
+        <div className="surface p-5">
+          <p className="text-sm text-stone-500">From {parsed.source}</p>
+          <h2 className="mt-1 text-xl font-bold">
+            {parsed.title || "Untitled set"}
+          </h2>
+          {parsed.description ? (
+            <p className="mt-1 text-stone-600 dark:text-stone-400">
+              {parsed.description}
+            </p>
+          ) : null}
+          <p className="mt-3 font-medium text-teal-700 dark:text-teal-400">
+            {parsed.cards.length} {parsed.cards.length === 1 ? "card" : "cards"}{" "}
+            found
+          </p>
+          {parsed.warnings.length > 0 ? (
+            <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+              {parsed.warnings.map((w) => (
+                <li key={w}>⚠︎ {w}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setEditing(true)}
+            >
+              Review and create
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setParsed(null)}
+            >
+              Choose a different file
+            </button>
+          </div>
+        </div>
+        <ol className="mt-6 space-y-2">
+          {parsed.cards.slice(0, 50).map((c, i) => (
+            <li
+              key={i}
+              className="surface grid gap-1 p-3 text-sm sm:grid-cols-[2rem_1fr_2fr] sm:gap-4"
+            >
+              <span className="text-stone-400 tabular-nums">{i + 1}</span>
+              <span className="font-medium whitespace-pre-wrap">{c.term}</span>
+              <span className="whitespace-pre-wrap text-stone-600 dark:text-stone-300">
+                {c.definition}
+              </span>
+            </li>
+          ))}
+        </ol>
+        {parsed.cards.length > 50 ? (
+          <p className="mt-3 text-center text-sm text-stone-500">
+            …and {parsed.cards.length - 50} more
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const file = e.dataTransfer.files[0];
+          if (file) void readFile(file);
+        }}
+        className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition ${
+          dragging
+            ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40"
+            : "border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900"
+        }`}
+      >
+        <div className="text-3xl" aria-hidden>
+          ⬆︎
+        </div>
+        <p className="mt-2 font-semibold">Drop a CSV or HTML file here</p>
+        <p className="mt-1 text-sm text-stone-500">.csv, .tsv, .txt, .html</p>
+        <button
+          type="button"
+          className="btn-primary mt-4"
+          onClick={() => fileRef.current?.click()}
+        >
+          Choose file
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,.tsv,.txt,.html,.htm,text/csv,text/html,text/plain"
+          className="sr-only"
+          aria-label="Choose a file to import"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void readFile(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <div className="surface p-5">
+        <h2 className="font-semibold">Templates</h2>
+        <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+          Download a template, fill it in, and upload it above.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <a
+            href={withBase("/templates/flashcards-template.csv")}
+            download
+            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800"
+          >
+            <div className="font-semibold">CSV template ↓</div>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              Column 1 term, column 2 definition. Works with Excel, Google
+              Sheets and Numbers. Tab-separated text works too.
+            </p>
+          </a>
+          <a
+            href={withBase("/templates/flashcards-template.html")}
+            download
+            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800"
+          >
+            <div className="font-semibold">HTML template ↓</div>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              One <code>.card</code> block per flashcard. Also reads{" "}
+              <code>&lt;dl&gt;</code> lists and two-column tables.
+            </p>
+          </a>
+        </div>
+      </div>
+
+      <details className="surface group p-5">
+        <summary className="cursor-pointer font-semibold">
+          Or paste text
+        </summary>
+        <div className="mt-4 space-y-3">
+          <textarea
+            className="input min-h-48 font-mono text-sm"
+            placeholder={"term,definition\nhola,hello\nadiós,goodbye"}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            aria-label="Paste flashcards"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <select
+              className="input w-auto"
+              value={pasteFormat}
+              onChange={(e) =>
+                setPasteFormat(e.target.value as ImportFormat | "auto")
+              }
+              aria-label="Pasted text format"
+            >
+              <option value="auto">Detect format</option>
+              <option value="csv">CSV / tab-separated</option>
+              <option value="html">HTML</option>
+            </select>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={!pasted.trim()}
+              onClick={() =>
+                handle(
+                  "Pasted text",
+                  pasted,
+                  pasteFormat === "auto" ? undefined : pasteFormat,
+                )
+              }
+            >
+              Import pasted text
+            </button>
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>My study set</title>
+    <!-- The set description (optional). -->
+    <meta name="description" content="Optional — describe the set here." />
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 720px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #1c1917;
+      }
+      .card {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        margin: 0.5rem 0;
+        border: 1px solid #e7e5e4;
+        border-radius: 12px;
+      }
+      .term {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      HOW TO USE THIS TEMPLATE
+      - Set the title in <h1 data-set-title> below (falls back to <title>).
+      - Copy one <div class="card"> block per flashcard.
+      - Put the term in .term and the definition in .definition.
+      - <br> and <p> become line breaks; other formatting is dropped.
+
+      The importer also understands:
+      - <dl> lists: <dt>term</dt><dd>definition</dd>
+      - two-column <table>s: first cell term, second cell definition
+    -->
+    <h1 data-set-title>My study set</h1>
+
+    <div class="card">
+      <div class="term">Photosynthesis</div>
+      <div class="definition">
+        The process plants use to turn light, water and CO₂ into glucose and
+        oxygen
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="term">Mitochondria</div>
+      <div class="definition">
+        Organelle that produces most of the cell's ATP
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="term">Osmosis</div>
+      <div class="definition">
+        Movement of water across a semipermeable membrane<br />
+        (from low to high solute concentration)
+      </div>
+    </div>
+  </body>
+</html>

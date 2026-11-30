@@ -1,0 +1,21 @@
+# Local development database. `pnpm dev` starts it automatically when
+# DATABASE_URL is not set. Data persists in the `study-pgdata` volume.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: study
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - study-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d study"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  study-pgdata:

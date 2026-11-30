@@ -1,0 +1,54 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version (Next.js 16) has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+
+<!-- END:nextjs-agent-rules -->
+
+# Repo Conventions
+
+## What this is
+
+A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/study"`), proxied from the personal-site repo via a rewrite. Users sign up with a username and password, build study sets (by hand or by importing CSV/HTML), and study them in Flashcards, Learn and Match modes. Per-card progress (`new` → `learning` → `mastered`) is saved.
+
+## Stack & layout
+
+- **Framework:** Next.js 16, App Router only. Server components by default; client components marked with `"use client"`.
+- **Language:** TypeScript, `strict`. No `any`, no `@ts-ignore`.
+- **Styling:** Tailwind CSS v4, CSS-first config in `app/globals.css`. Shared classes (`btn-primary`, `input`, `surface`, …) are `@utility` definitions there. Dark mode follows `prefers-color-scheme`. Mobile-first; `min-h-dvh`; touch targets ≥ 44px (`min-h-11`).
+- **Database:** Postgres via Drizzle ORM. Schemas in `db/schema/`, generated migrations in `db/migrations/` (committed). Production uses Neon's HTTP driver (no interactive transactions — don't use `db.transaction`); local dev uses postgres.js against the Docker container in `docker-compose.yml`.
+- **Auth:** Hand-rolled username/password (no Auth.js). scrypt password hashes (`lib/auth/password.ts`); opaque session tokens in an httpOnly cookie scoped to `/study`, stored SHA-256-hashed in `sessions` (`lib/auth/session.ts`). Pages call `requireUser()`; every query filters by the signed-in user's id.
+- **Package manager:** pnpm.
+
+```
+app/                  routes (all under basePath /study)
+  api/sets/[id]/export  CSV download
+  sets/[id]/{flashcards,learn,match,edit}
+components/           client UI (study modes, editor, importer)
+lib/
+  auth/               password hashing, sessions, login/signup actions
+  sets/               queries, server actions, zod validation
+  import/             CSV + HTML parsers (run in the browser), CSV export
+  study/              grading, shuffling, Learn-mode queue logic
+db/                   Drizzle client, schema, migrations
+scripts/              dev-setup (starts local DB + migrates), db-migrate
+public/templates/     downloadable CSV + HTML import templates
+```
+
+## basePath gotchas
+
+- `<Link>`, `redirect()` and `router.push()` add `/study` automatically.
+- Plain `<a href>`, `fetch()` and public files do **not** — wrap them with `withBase()` from `lib/base-path.ts`.
+
+## Quality gates
+
+`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:ci`, `pnpm build` — all run in CI (`.github/workflows/ci.yml`). Tests are colocated (`foo.ts` + `foo.test.ts`).
+
+## Commits
+
+Conventional Commits (`feat:`, `fix:`, `chore:`, …), enforced by commitlint.
+
+## Environment variables
+
+Canonical list in `.env.example`. Never commit `.env.local`.
