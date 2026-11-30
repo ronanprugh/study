@@ -2,9 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CardFace } from "./card-face";
 import { recordResults } from "@/lib/sets/actions";
 import { isCorrectAnswer } from "@/lib/study/grade";
-import { buildPool, ROUND_SIZE, type LearnItem } from "@/lib/study/learn";
+import {
+  buildPool,
+  definitionKey,
+  nextStage,
+  ROUND_SIZE,
+  writtenQuestion,
+  type LearnItem,
+} from "@/lib/study/learn";
 import { buildChoices, seededRandom, shuffle } from "@/lib/study/random";
 import type { StudyCard } from "@/lib/study/types";
 
@@ -15,9 +23,7 @@ type Feedback =
 
 export function Learn({ setId, cards }: Props) {
   // Multiple choice needs at least one distractor.
-  const canUseChoices =
-    new Set(cards.map((c) => c.definition.trim().toLowerCase())).size >= 2;
-  const allDefinitions = useMemo(() => cards.map((c) => c.definition), [cards]);
+  const canUseChoices = new Set(cards.map(definitionKey)).size >= 2;
 
   const [pool, setPool] = useState<LearnItem[]>(() =>
     buildPool(cards, canUseChoices),
@@ -32,7 +38,7 @@ export function Learn({ setId, cards }: Props) {
   );
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [typed, setTyped] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null); // definitionKey
   const inputRef = useRef<HTMLInputElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
 
@@ -45,15 +51,16 @@ export function Learn({ setId, cards }: Props) {
     () =>
       current && current.stage === 0
         ? buildChoices(
-            current.card.definition,
-            allDefinitions,
+            current.card,
+            cards,
             4,
             seededRandom(choiceSeed),
+            definitionKey,
           )
         : [],
     // Rebuild only when the question changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [choiceSeed, allDefinitions],
+    [choiceSeed, cards],
   );
 
   useEffect(() => {
@@ -64,9 +71,9 @@ export function Learn({ setId, cards }: Props) {
   const advance = useCallback(
     (correct: boolean) => {
       if (!current) return;
-      const { card, stage } = current;
-      const nowMastered = correct && stage === 1;
-      const nextStage = correct ? 1 : stage;
+      const { card } = current;
+      const next = nextStage(current, correct);
+      const nowMastered = next.mastered;
 
       void recordResults(setId, [
         {
@@ -78,7 +85,7 @@ export function Learn({ setId, cards }: Props) {
 
       const updated: LearnItem = {
         card: { ...card, status: nowMastered ? "mastered" : "learning" },
-        stage: nextStage,
+        stage: next.stage,
       };
       setPool((p) =>
         nowMastered
@@ -96,21 +103,23 @@ export function Learn({ setId, cards }: Props) {
     [current, setId],
   );
 
-  const answerChoice = (choice: string) => {
+  const answerChoice = (choice: StudyCard) => {
     if (feedback || !current) return;
-    setPicked(choice);
-    if (choice === current.card.definition) {
+    const key = definitionKey(choice);
+    setPicked(key);
+    if (key === definitionKey(current.card)) {
       setFeedback({ kind: "correct" });
       setTimeout(() => advance(true), 650);
     } else {
-      setFeedback({ kind: "wrong", given: choice });
+      setFeedback({ kind: "wrong", given: choice.definition });
     }
   };
 
   const answerWritten = (e: React.FormEvent) => {
     e.preventDefault();
     if (feedback || !current) return;
-    if (isCorrectAnswer(typed, current.card.term)) {
+    const question = writtenQuestion(current.card);
+    if (question && isCorrectAnswer(typed, question.answer)) {
       setFeedback({ kind: "correct", given: typed });
       setTimeout(() => advance(true), 900);
     } else {
@@ -230,22 +239,31 @@ export function Learn({ setId, cards }: Props) {
   }
 
   const { card, stage } = current;
+  const written = writtenQuestion(card);
+  const answerText = written?.answer ?? "";
+  // Multiple choice shows the term; the written stage shows whichever side
+  // isn't being typed.
+  const showTerm = stage === 0 || written?.show === "term";
 
   return (
     <div className="mx-auto max-w-2xl">
       {header}
       <div className="surface p-5 sm:p-8">
         <div className="flex items-center justify-between text-xs font-medium tracking-wide text-stone-400 uppercase">
-          <span>{stage === 0 ? "Term" : "Definition"}</span>
+          <span>{showTerm ? "Term" : "Definition"}</span>
           {card.status === "learning" ? (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 normal-case">
               Keep practicing
             </span>
           ) : null}
         </div>
-        <p className="mt-3 text-xl font-medium whitespace-pre-wrap sm:text-2xl">
-          {stage === 0 ? card.term : card.definition}
-        </p>
+        <CardFace
+          className="mt-3 items-start!"
+          text={showTerm ? card.term : card.definition}
+          image={showTerm ? card.termImage : card.definitionImage}
+          imageClassName="max-h-56 sm:max-h-64"
+          textClassName="text-xl font-medium sm:text-2xl"
+        />
 
         {stage === 0 ? (
           <div className="mt-8">
@@ -258,16 +276,17 @@ export function Learn({ setId, cards }: Props) {
             </p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {choices.map((choice, i) => {
-                const isAnswer = choice === card.definition;
+                const key = definitionKey(choice);
+                const isAnswer = key === definitionKey(card);
                 const state = !feedback
                   ? "idle"
                   : isAnswer
                     ? "right"
-                    : choice === picked
+                    : key === picked
                       ? "wrong"
                       : "dim";
                 return (
-                  <li key={choice}>
+                  <li key={choice.id}>
                     <button
                       type="button"
                       disabled={!!feedback}
@@ -285,9 +304,13 @@ export function Learn({ setId, cards }: Props) {
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600">
                         {i + 1}
                       </span>
-                      <span className="line-clamp-5 whitespace-pre-wrap">
-                        {choice}
-                      </span>
+                      <CardFace
+                        className="min-w-0 items-start!"
+                        text={choice.definition}
+                        image={choice.definitionImage}
+                        imageClassName="max-h-28"
+                        textClassName="line-clamp-5"
+                      />
                     </button>
                   </li>
                 );
@@ -297,7 +320,9 @@ export function Learn({ setId, cards }: Props) {
         ) : (
           <form onSubmit={answerWritten} className="mt-8">
             <label htmlFor="answer" className="label">
-              Type the term
+              {written?.show === "term"
+                ? "Type the definition"
+                : "Type the term"}
             </label>
             <input
               id="answer"
@@ -319,8 +344,8 @@ export function Learn({ setId, cards }: Props) {
             {feedback?.kind === "correct" ? (
               <p className="mt-3 text-sm font-medium text-teal-700">
                 Correct!{" "}
-                {feedback.given?.trim() !== card.term.trim()
-                  ? `(“${card.term}”)`
+                {feedback.given?.trim() !== answerText.trim()
+                  ? `(“${answerText}”)`
                   : ""}
               </p>
             ) : null}
@@ -357,7 +382,7 @@ export function Learn({ setId, cards }: Props) {
                   Correct answer
                 </p>
                 <p className="mt-1 font-semibold whitespace-pre-wrap text-teal-800">
-                  {card.term}
+                  {answerText}
                 </p>
                 {feedback.given ? (
                   <p className="mt-2 text-sm text-stone-500">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CardFace } from "@/components/card-face";
 import { ProgressBar, ProgressLegend } from "@/components/progress-bar";
 import { DangerActions } from "@/components/set-actions-menu";
 import { requireUser } from "@/lib/auth/session";
@@ -161,10 +162,20 @@ export default async function SetPage({ params }: Params) {
               key={c.id}
               className="surface grid gap-2 p-4 sm:grid-cols-[1fr_2fr_auto] sm:items-start sm:gap-6"
             >
-              <div className="font-medium whitespace-pre-wrap">{c.term}</div>
-              <div className="whitespace-pre-wrap text-stone-600">
-                {c.definition}
-              </div>
+              <CardFace
+                text={c.term}
+                image={c.termImage}
+                className="items-start!"
+                imageClassName="max-h-28"
+                textClassName="font-medium"
+              />
+              <CardFace
+                text={c.definition}
+                image={c.definitionImage}
+                className="items-start!"
+                imageClassName="max-h-28"
+                textClassName="text-stone-600"
+              />
               <span
                 className={`justify-self-start rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[c.status]}`}
               >

@@ -1,4 +1,4 @@
-import type { ParseResult, ParsedCard } from "./types";
+import { isCompleteCard, type ParseResult, type ParsedCard } from "./types";
 
 const BLOCK_TAGS = new Set([
   "P",
@@ -49,19 +49,53 @@ export function textOf(el: Element): string {
     .trim();
 }
 
-function fromCardElements(doc: Document): ParsedCard[] {
+/** Images we can keep: web links and embedded data images. */
+function usableImageSrc(src: string | null): string | undefined {
+  const value = src?.trim();
+  if (!value) return undefined;
+  return /^https:\/\//i.test(value) || /^data:image\//i.test(value)
+    ? value
+    : undefined;
+}
+
+type SideStats = { droppedImages: number };
+
+/** Text plus the first image of an element (one image per card side). */
+function sideOf(el: Element, stats: SideStats) {
+  const img = el.tagName === "IMG" ? el : el.querySelector("img");
+  // getAttribute, not .src: .src would resolve relative paths against the
+  // importer page, turning "images/a.png" into a bogus URL on this site.
+  const raw = img?.getAttribute("src") ?? null;
+  const image = usableImageSrc(raw);
+  if (raw && !image) stats.droppedImages++;
+  return { text: textOf(el), image };
+}
+
+function toCard(
+  term: { text: string; image?: string },
+  definition: { text: string; image?: string },
+): ParsedCard {
+  return {
+    term: term.text,
+    definition: definition.text,
+    ...(term.image ? { termImage: term.image } : {}),
+    ...(definition.image ? { definitionImage: definition.image } : {}),
+  };
+}
+
+function fromCardElements(doc: Document, stats: SideStats): ParsedCard[] {
   const containers = doc.querySelectorAll(".card, [data-card], .flashcard");
   const out: ParsedCard[] = [];
   containers.forEach((card) => {
     const termEl = card.querySelector(".term, [data-term], .front");
     const defEl = card.querySelector(".definition, [data-definition], .back");
     if (!termEl || !defEl) return;
-    out.push({ term: textOf(termEl), definition: textOf(defEl) });
+    out.push(toCard(sideOf(termEl, stats), sideOf(defEl, stats)));
   });
   return out;
 }
 
-function fromDefinitionLists(doc: Document): ParsedCard[] {
+function fromDefinitionLists(doc: Document, stats: SideStats): ParsedCard[] {
   const out: ParsedCard[] = [];
   doc.querySelectorAll("dl").forEach((dl) => {
     let current: ParsedCard | null = null;
@@ -71,12 +105,15 @@ function fromDefinitionLists(doc: Document): ParsedCard[] {
       target.forEach((el) => {
         if (el.tagName === "DT") {
           if (current) out.push(current);
-          current = { term: textOf(el), definition: "" };
+          current = toCard(sideOf(el, stats), { text: "" });
         } else if (el.tagName === "DD" && current) {
-          const text = textOf(el);
+          const side = sideOf(el, stats);
           current.definition = current.definition
-            ? `${current.definition}\n${text}`
-            : text;
+            ? `${current.definition}\n${side.text}`
+            : side.text;
+          if (side.image && !current.definitionImage) {
+            current.definitionImage = side.image;
+          }
         }
       });
     });
@@ -85,7 +122,7 @@ function fromDefinitionLists(doc: Document): ParsedCard[] {
   return out;
 }
 
-function fromTables(doc: Document): ParsedCard[] {
+function fromTables(doc: Document, stats: SideStats): ParsedCard[] {
   const out: ParsedCard[] = [];
   doc.querySelectorAll("table").forEach((table) => {
     table.querySelectorAll("tr").forEach((tr) => {
@@ -93,13 +130,13 @@ function fromTables(doc: Document): ParsedCard[] {
         (c) => c.tagName === "TD" || c.tagName === "TH",
       );
       if (cells.length < 2) return;
-      const term = textOf(cells[0]);
-      const definition = textOf(cells[1]);
+      const term = sideOf(cells[0], stats);
+      const definition = sideOf(cells[1], stats);
       const isHeader =
         cells.every((c) => c.tagName === "TH") ||
-        (HEADER_WORDS.test(term) && HEADER_WORDS.test(definition));
+        (HEADER_WORDS.test(term.text) && HEADER_WORDS.test(definition.text));
       if (isHeader) return;
-      out.push({ term, definition });
+      out.push(toCard(term, definition));
     });
   });
   return out;
@@ -119,15 +156,21 @@ export function parseHtml(html: string): ParseResult {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const warnings: string[] = [];
 
-  let raw = fromCardElements(doc);
-  if (raw.length === 0) raw = fromDefinitionLists(doc);
-  if (raw.length === 0) raw = fromTables(doc);
+  const stats: SideStats = { droppedImages: 0 };
+  let raw = fromCardElements(doc, stats);
+  if (raw.length === 0) raw = fromDefinitionLists(doc, stats);
+  if (raw.length === 0) raw = fromTables(doc, stats);
 
-  const cards = raw.filter((c) => c.term && c.definition);
+  const cards = raw.filter(isCompleteCard);
   const skipped = raw.length - cards.length;
   if (skipped > 0) {
     warnings.push(
       `Skipped ${skipped} card${skipped === 1 ? "" : "s"} missing a term or definition.`,
+    );
+  }
+  if (stats.droppedImages > 0) {
+    warnings.push(
+      `${stats.droppedImages} image${stats.droppedImages === 1 ? " wasn't" : "s weren't"} imported: only https:// links and images embedded in the file are supported, not images saved in a separate folder.`,
     );
   }
   if (raw.length === 0) {

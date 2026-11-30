@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { CardFace } from "./card-face";
 import { recordResults } from "@/lib/sets/actions";
 import { shuffle } from "@/lib/study/random";
 import type { StudyCard } from "@/lib/study/types";
@@ -94,11 +95,13 @@ export function Flashcards({ setId, cards }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [done, go, mark]);
 
-  const front = useMemo(
-    () => (card ? (definitionFirst ? card.definition : card.term) : ""),
-    [card, definitionFirst],
-  );
-  const back = card ? (definitionFirst ? card.term : card.definition) : "";
+  const termSide = { text: card?.term ?? "", image: card?.termImage ?? null };
+  const defSide = {
+    text: card?.definition ?? "",
+    image: card?.definitionImage ?? null,
+  };
+  const front = definitionFirst ? defSide : termSide;
+  const back = definitionFirst ? termSide : defSide;
 
   if (cards.length === 0) {
     return <p className="text-stone-500">This set has no cards yet.</p>;
@@ -195,8 +198,8 @@ export function Flashcards({ setId, cards }: Props) {
             className={`relative min-h-80 transition-transform duration-500 transform-3d sm:min-h-96 ${flipped ? "rotate-y-180" : ""}`}
           >
             {[
-              { text: front, label: definitionFirst ? "Definition" : "Term" },
-              { text: back, label: definitionFirst ? "Term" : "Definition" },
+              { ...front, label: definitionFirst ? "Definition" : "Term" },
+              { ...back, label: definitionFirst ? "Term" : "Definition" },
             ].map((side, i) => (
               <div
                 key={i}
@@ -206,11 +209,16 @@ export function Flashcards({ setId, cards }: Props) {
                   {side.label}
                 </span>
                 <div className="flex flex-1 items-center justify-center overflow-y-auto py-4">
-                  <p
-                    className={`font-medium whitespace-pre-wrap text-balance ${textSize(side.text)}`}
-                  >
-                    {side.text}
-                  </p>
+                  <CardFace
+                    text={side.text}
+                    image={side.image}
+                    imageClassName={
+                      side.text
+                        ? "max-h-48 sm:max-h-56"
+                        : "max-h-64 sm:max-h-72"
+                    }
+                    textClassName={`font-medium text-balance ${textSize(side.text)}`}
+                  />
                 </div>
                 <span className="text-xs text-stone-400">
                   {i === 0 ? "Click or press Space to flip" : ""}

@@ -1,8 +1,10 @@
-import type { ParseResult } from "./types";
+import { isCompleteCard, type ParseResult, type ParsedCard } from "./types";
 
 const DELIMITERS = ["\t", ",", ";", "|"] as const;
 const TERM_HEADERS = /^(term|terms|front|question|word|prompt)$/i;
 const DEF_HEADERS = /^(definition|definitions|back|answer|meaning|response)$/i;
+const TERM_IMAGE_HEADERS = /^(term|front)[ _-]?image$/i;
+const DEF_IMAGE_HEADERS = /^((definition|back)[ _-]?)?image$/i;
 const META_LINE = /^#\s*(title|description)\s*:\s*(.*)$/i;
 
 /** Counts delimiter occurrences outside quotes on the first data line. */
@@ -105,27 +107,47 @@ export function parseCsv(input: string): ParseResult {
   const delimiter = detectDelimiter(text);
   const rows = parseDelimited(text, delimiter);
 
+  // Columns: term, definition by default. A header row can also name
+  // optional term_image / definition_image columns (https:// links).
+  let termImageCol = -1;
+  let defImageCol = -1;
+  const knownCols = new Set([0, 1]);
   if (
     rows.length > 0 &&
     TERM_HEADERS.test(rows[0][0]?.trim() ?? "") &&
     DEF_HEADERS.test(rows[0][1]?.trim() ?? "")
   ) {
-    rows.shift();
+    const header = rows.shift()!.map((h) => h.trim());
+    termImageCol = header.findIndex((h) => TERM_IMAGE_HEADERS.test(h));
+    defImageCol = header.findIndex((h) => DEF_IMAGE_HEADERS.test(h));
+    if (termImageCol >= 0) knownCols.add(termImageCol);
+    if (defImageCol >= 0) knownCols.add(defImageCol);
   }
 
-  const cards: ParseResult["cards"] = [];
+  const cell = (cells: string[], i: number) =>
+    i >= 0 ? (cells[i] ?? "").trim() : "";
+
+  const cards: ParsedCard[] = [];
   let skipped = 0;
   let extraColumns = false;
   rows.forEach((cells) => {
     if (cells.every((c) => c.trim() === "")) return;
-    const term = (cells[0] ?? "").trim();
-    const definition = (cells[1] ?? "").trim();
-    if (!term || !definition) {
+    const termImage = cell(cells, termImageCol);
+    const definitionImage = cell(cells, defImageCol);
+    const card: ParsedCard = {
+      term: cell(cells, 0),
+      definition: cell(cells, 1),
+      ...(termImage ? { termImage } : {}),
+      ...(definitionImage ? { definitionImage } : {}),
+    };
+    if (!isCompleteCard(card)) {
       skipped++;
       return;
     }
-    if (cells.slice(2).some((c) => c.trim() !== "")) extraColumns = true;
-    cards.push({ term, definition });
+    if (cells.some((c, i) => !knownCols.has(i) && c.trim() !== "")) {
+      extraColumns = true;
+    }
+    cards.push(card);
   });
 
   if (skipped > 0) {
@@ -135,7 +157,7 @@ export function parseCsv(input: string): ParseResult {
   }
   if (extraColumns) {
     warnings.push(
-      "Only the first two columns are used; extra columns were ignored.",
+      "Only the term, definition and image columns are used; extra columns were ignored.",
     );
   }
   return { title, description, cards, warnings };

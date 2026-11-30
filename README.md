@@ -23,7 +23,7 @@ hola,hello
 "por favor","please, kindly"
 ```
 
-The delimiter (comma, tab, semicolon or pipe) is detected automatically, and a `term,definition` header row is skipped.
+The delimiter (comma, tab, semicolon or pipe) is detected automatically, and a `term,definition` header row is skipped. A header row can add optional `term_image` and `definition_image` columns of `https://` image links (CSV export writes these when a set has images).
 
 **HTML**: any of these layouts (the first one found wins):
 
@@ -42,6 +42,10 @@ The delimiter (comma, tab, semicolon or pipe) is detected automatically, and a `
 
 <!-- or a two-column <table> -->
 ```
+
+**Images:** put an `<img>` in a term or definition (one per side). `https://` links and images embedded in the file (`data:` URLs) are kept. Embedded images are shrunk in the browser (max 800px, WebP) before saving. Images saved in a separate folder next to the HTML can't be imported. A side can be image-only, e.g. a map as the term and a country as the definition. In Learn, the typed stage then shows the image and asks for the definition.
+
+**Sample sets:** [`samples/geography/`](samples/geography) has one HTML file per continent (197 countries): each card is the country highlighted on a map of its continent, answer = country name. Maps are hotlinked from Wikimedia Commons (by TUBS and others, CC BY-SA 3.0; credits in each file).
 
 ## Local development
 

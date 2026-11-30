@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CardFace } from "./card-face";
 import { saveMatchTime } from "@/lib/sets/actions";
 import { formatDuration } from "@/lib/format";
 import { sample, shuffle } from "@/lib/study/random";
@@ -10,21 +11,44 @@ import type { StudyCard } from "@/lib/study/types";
 const PAIRS = 6;
 const PENALTY_MS = 1000;
 
-type Tile = { key: string; cardId: string; text: string; kind: "term" | "def" };
+type Tile = {
+  key: string;
+  cardId: string;
+  text: string;
+  image: string | null;
+  kind: "term" | "def";
+};
 type Phase = "ready" | "playing" | "done";
 
 /** Monotonic clock, read only from event handlers and effects. */
 const now = () => performance.now();
 
+/** Resolves once an image has loaded (or failed), so it shows instantly. */
+function preload(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    img.onload = img.onerror = () => resolve();
+    img.src = src;
+  });
+}
+
 function makeTiles(cards: StudyCard[]): Tile[] {
   const picked = sample(cards, PAIRS);
   return shuffle(
     picked.flatMap((c) => [
-      { key: `${c.id}-t`, cardId: c.id, text: c.term, kind: "term" as const },
+      {
+        key: `${c.id}-t`,
+        cardId: c.id,
+        text: c.term,
+        image: c.termImage,
+        kind: "term" as const,
+      },
       {
         key: `${c.id}-d`,
         cardId: c.id,
         text: c.definition,
+        image: c.definitionImage,
         kind: "def" as const,
       },
     ]),
@@ -57,6 +81,7 @@ export function Match({
   const [finalMs, setFinalMs] = useState<number | null>(null);
   const [newBest, setNewBest] = useState(false);
   const startRef = useRef(0);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (phase !== "playing") return;
@@ -64,8 +89,20 @@ export function Match({
     return () => clearInterval(id);
   }, [phase]);
 
-  const start = () => {
-    setTiles(makeTiles(cards));
+  const start = async () => {
+    const next = makeTiles(cards);
+    // Load the round's images before the clock starts, so slow image hosts
+    // don't eat into the time (gives up waiting after 5s).
+    const images = next.flatMap((t) => (t.image ? [t.image] : []));
+    if (images.length > 0) {
+      setLoading(true);
+      await Promise.race([
+        Promise.all(images.map(preload)),
+        new Promise((r) => setTimeout(r, 5000)),
+      ]);
+      setLoading(false);
+    }
+    setTiles(next);
     setMatched(new Set());
     setSelected(null);
     setWrong([]);
@@ -159,10 +196,15 @@ export function Match({
           <button
             type="button"
             className="btn-primary px-8"
-            onClick={start}
+            onClick={() => void start()}
+            disabled={loading}
             autoFocus
           >
-            {phase === "done" ? "Play again" : "Start game"}
+            {loading
+              ? "Loading images…"
+              : phase === "done"
+                ? "Play again"
+                : "Start game"}
           </button>
           {phase === "done" ? (
             <Link href={`/sets/${setId}`} className="btn-secondary">
@@ -196,7 +238,7 @@ export function Match({
                 onClick={() => pick(tile)}
                 disabled={isMatched}
                 aria-pressed={isSelected}
-                className={`flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border-2 p-3 text-center whitespace-pre-wrap transition duration-200 sm:h-32 ${tileTextSize(tile.text)} ${
+                className={`flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border-2 p-2 text-center whitespace-pre-wrap transition duration-200 sm:h-40 ${tileTextSize(tile.text)} ${
                   isMatched
                     ? "pointer-events-none scale-90 border-transparent opacity-0"
                     : isWrong
@@ -206,7 +248,15 @@ export function Match({
                         : "border-stone-200 bg-white shadow-sm hover:border-teal-600/50"
                 } ${tile.kind === "term" ? "font-semibold" : ""}`}
               >
-                <span className="line-clamp-5">{tile.text}</span>
+                <CardFace
+                  text={tile.text}
+                  image={tile.image}
+                  className="max-h-full min-w-0"
+                  imageClassName={
+                    tile.text ? "max-h-14 sm:max-h-20" : "max-h-28 sm:max-h-36"
+                  }
+                  textClassName={tile.image ? "line-clamp-2" : "line-clamp-5"}
+                />
               </button>
             </li>
           );

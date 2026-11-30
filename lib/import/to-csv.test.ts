@@ -14,3 +14,44 @@ describe("toCsv", () => {
     expect(parsed.cards).toEqual(cards);
   });
 });
+
+describe("toCsv with images", () => {
+  it("adds image columns and round-trips them", () => {
+    const cards = [
+      {
+        term: "",
+        definition: "France",
+        termImage: "https://upload.wikimedia.org/a.png",
+        definitionImage: null,
+      },
+      {
+        term: "Paris",
+        definition: "Capital",
+        termImage: null,
+        definitionImage: null,
+      },
+    ];
+    const csv = toCsv("Maps", "", cards);
+    expect(csv).toContain("term,definition,term_image,definition_image");
+    expect(parseCsv(csv).cards).toEqual([
+      {
+        term: "",
+        definition: "France",
+        termImage: "https://upload.wikimedia.org/a.png",
+      },
+      { term: "Paris", definition: "Capital" },
+    ]);
+  });
+
+  it("treats a bare 'image' column as the definition image", () => {
+    expect(
+      parseCsv("term,definition,image\nOwl,Bird,https://x.org/owl.jpg").cards,
+    ).toEqual([
+      {
+        term: "Owl",
+        definition: "Bird",
+        definitionImage: "https://x.org/owl.jpg",
+      },
+    ]);
+  });
+});

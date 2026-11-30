@@ -19,6 +19,7 @@ A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/s
 - **Styling:** Tailwind CSS v4, CSS-first config in `app/globals.css`. Shared classes (`btn-primary`, `input`, `surface`, …) are `@utility` definitions there. Light theme only (white background, `color-scheme: light`); don't add `dark:` variants. The logo is `components/logo.tsx`, mirrored in `app/icon.svg` (favicon). Mobile-first; `min-h-dvh`; touch targets ≥ 44px (`min-h-11`).
 - **Database:** Postgres via Drizzle ORM. Schemas in `db/schema/`, generated migrations in `db/migrations/` (committed). Production uses Neon's HTTP driver (no interactive transactions — don't use `db.transaction`); local dev uses postgres.js against the Docker container in `docker-compose.yml`.
 - **Auth:** Hand-rolled username/password (no Auth.js). scrypt password hashes (`lib/auth/password.ts`); opaque session tokens in an httpOnly cookie scoped to `/study`, stored SHA-256-hashed in `sessions` (`lib/auth/session.ts`). Pages call `requireUser()`; every query filters by the signed-in user's id.
+- **Card images:** optional `termImage` / `definitionImage` per card, stored as links only (`https://` or `data:image/…;base64`), never uploaded or hosted. The allow-list and size cap live in `lib/images.ts` and are enforced in zod validation. Render them with `components/card-face.tsx` (plain `<img>`, `referrerPolicy="no-referrer"`). A side may be image-only, so anything that needs text (Learn's typed stage) must check `writtenQuestion()` in `lib/study/learn.ts`.
 - **Package manager:** pnpm.
 
 ```
@@ -35,6 +36,7 @@ lib/
 db/                   Drizzle client, schema, migrations
 scripts/              dev-setup (starts local DB + migrates), db-migrate
 public/templates/     downloadable CSV + HTML import templates
+samples/geography/    continent map sets (HTML imports); checked by lib/import/samples.test.ts
 ```
 
 ## basePath gotchas

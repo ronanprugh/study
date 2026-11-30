@@ -47,6 +47,8 @@ export async function createSet(input: SetInput): Promise<SaveSetResult> {
       position: i,
       term: c.term,
       definition: c.definition,
+      termImage: c.termImage,
+      definitionImage: c.definitionImage,
     }));
     for (const part of chunk(rows, INSERT_CHUNK)) {
       await db.insert(cards).values(part);
@@ -84,6 +86,8 @@ export async function updateSet(
     position: i,
     term: c.term,
     definition: c.definition,
+    termImage: c.termImage,
+    definitionImage: c.definitionImage,
   }));
   const keptIds = rows.flatMap((r) => ("id" in r && r.id ? [r.id] : []));
 
@@ -99,6 +103,8 @@ export async function updateSet(
           position: sql`excluded.position`,
           term: sql`excluded.term`,
           definition: sql`excluded.definition`,
+          termImage: sql`excluded.term_image`,
+          definitionImage: sql`excluded.definition_image`,
         },
       });
   }

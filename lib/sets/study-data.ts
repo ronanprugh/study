@@ -13,6 +13,8 @@ export async function loadStudySet(id: string) {
     id: c.id,
     term: c.term,
     definition: c.definition,
+    termImage: c.termImage,
+    definitionImage: c.definitionImage,
     status: c.status,
     timesCorrect: c.timesCorrect,
   }));

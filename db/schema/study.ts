@@ -43,6 +43,9 @@ export const cards = pgTable(
     position: integer("position").notNull(),
     term: text("term").notNull(),
     definition: text("definition").notNull(),
+    /** https:// URL or data:image URL (see lib/images.ts). */
+    termImage: text("term_image"),
+    definitionImage: text("definition_image"),
     status: text("status", { enum: CARD_STATUSES }).notNull().default("new"),
     timesCorrect: integer("times_correct").notNull().default(0),
     timesIncorrect: integer("times_incorrect").notNull().default(0),

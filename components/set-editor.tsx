@@ -3,6 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import type { CardInput, SetInput } from "@/lib/sets/validation";
 import type { SaveSetResult } from "@/lib/sets/actions";
+import { ImageField } from "./image-field";
+
+const MAX_SAVE_BYTES = 3.8 * 1024 * 1024;
 
 type Row = CardInput & { key: string };
 
@@ -77,20 +80,31 @@ export function SetEditor({
 
   const swapAll = () =>
     setRows((rs) =>
-      rs.map((r) => ({ ...r, term: r.definition, definition: r.term })),
+      rs.map((r) => ({
+        ...r,
+        term: r.definition,
+        definition: r.term,
+        termImage: r.definitionImage,
+        definitionImage: r.termImage,
+      })),
     );
 
-  const filled = rows.filter((r) => r.term.trim() || r.definition.trim());
+  const filled = rows.filter(
+    (r) =>
+      r.term.trim() || r.definition.trim() || r.termImage || r.definitionImage,
+  );
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const incomplete = filled.findIndex(
-      (r) => !r.term.trim() || !r.definition.trim(),
+      (r) =>
+        !(r.term.trim() || r.termImage) ||
+        !(r.definition.trim() || r.definitionImage),
     );
     if (incomplete !== -1) {
       setError(
-        `Card ${rows.indexOf(filled[incomplete]) + 1} needs both a term and a definition.`,
+        `Card ${rows.indexOf(filled[incomplete]) + 1} needs both a term and a definition (text or an image).`,
       );
       return;
     }
@@ -98,16 +112,26 @@ export function SetEditor({
       setError("Add at least one card.");
       return;
     }
+    const cards = filled.map(
+      ({ id, term, definition, termImage, definitionImage }) => ({
+        id,
+        term,
+        definition,
+        termImage: termImage ?? null,
+        definitionImage: definitionImage ?? null,
+      }),
+    );
+    // Server actions on Vercel accept about 4 MB; only many large embedded
+    // images get near that.
+    const size = new Blob([JSON.stringify(cards)]).size;
+    if (size > MAX_SAVE_BYTES) {
+      setError(
+        `This set is too large to save (${(size / 1e6).toFixed(1)} MB), usually because of embedded images. Remove some, or use https:// image links instead.`,
+      );
+      return;
+    }
     startTransition(async () => {
-      const result = await onSave({
-        title,
-        description,
-        cards: filled.map(({ id, term, definition }) => ({
-          id,
-          term,
-          definition,
-        })),
-      });
+      const result = await onSave({ title, description, cards });
       if (result?.error) setError(result.error);
     });
   };
@@ -205,6 +229,11 @@ export function SetEditor({
                 <span className="mt-1 block text-xs tracking-wide text-stone-400 uppercase">
                   Term
                 </span>
+                <ImageField
+                  label={`card ${i + 1} term`}
+                  value={row.termImage}
+                  onChange={(v) => update(row.key, { termImage: v })}
+                />
               </div>
               <div>
                 <AutoTextarea
@@ -229,6 +258,11 @@ export function SetEditor({
                 <span className="mt-1 block text-xs tracking-wide text-stone-400 uppercase">
                   Definition
                 </span>
+                <ImageField
+                  label={`card ${i + 1} definition`}
+                  value={row.definitionImage}
+                  onChange={(v) => update(row.key, { definitionImage: v })}
+                />
               </div>
             </div>
           </li>

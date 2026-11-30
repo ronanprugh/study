@@ -1,13 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { CardFace } from "./card-face";
 import { SetEditor } from "./set-editor";
 import { createSet } from "@/lib/sets/actions";
 import { MAX_CARDS } from "@/lib/sets/validation";
 import { withBase } from "@/lib/base-path";
 import { parseImport, type ImportFormat, type ParseResult } from "@/lib/import";
+import { prepareImages } from "@/lib/import/shrink-images";
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+// Generous because HTML exports can embed images; those are shrunk before
+// saving (see prepareImages).
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 type Parsed = ParseResult & { source: string };
 
@@ -18,11 +22,21 @@ export function Importer() {
   const [dragging, setDragging] = useState(false);
   const [pasted, setPasted] = useState("");
   const [pasteFormat, setPasteFormat] = useState<ImportFormat | "auto">("auto");
+  const [preparing, setPreparing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const handle = (name: string, text: string, format?: ImportFormat) => {
+  const handle = async (name: string, text: string, format?: ImportFormat) => {
     setError(null);
-    const result = parseImport(name, text, format);
+    const parsedResult = parseImport(name, text, format);
+    let result = parsedResult;
+    if (parsedResult.cards.some((c) => c.termImage || c.definitionImage)) {
+      setPreparing(true);
+      try {
+        result = await prepareImages(parsedResult);
+      } finally {
+        setPreparing(false);
+      }
+    }
     if (result.cards.length === 0) {
       setParsed(null);
       setError(
@@ -42,10 +56,10 @@ export function Importer() {
 
   const readFile = async (file: File) => {
     if (file.size > MAX_FILE_BYTES) {
-      setError("That file is over 5 MB.");
+      setError("That file is over 20 MB.");
       return;
     }
-    handle(file.name, await file.text());
+    await handle(file.name, await file.text());
   };
 
   if (parsed && editing) {
@@ -117,10 +131,20 @@ export function Importer() {
               className="surface grid gap-1 p-3 text-sm sm:grid-cols-[2rem_1fr_2fr] sm:gap-4"
             >
               <span className="text-stone-400 tabular-nums">{i + 1}</span>
-              <span className="font-medium whitespace-pre-wrap">{c.term}</span>
-              <span className="whitespace-pre-wrap text-stone-600">
-                {c.definition}
-              </span>
+              <CardFace
+                className="items-start!"
+                text={c.term}
+                image={c.termImage}
+                imageClassName="max-h-20"
+                textClassName="font-medium"
+              />
+              <CardFace
+                className="items-start!"
+                text={c.definition}
+                image={c.definitionImage}
+                imageClassName="max-h-20"
+                textClassName="text-stone-600"
+              />
             </li>
           ))}
         </ol>
@@ -154,7 +178,9 @@ export function Importer() {
         <div className="text-3xl" aria-hidden>
           ⬆︎
         </div>
-        <p className="mt-2 font-semibold">Drop a CSV or HTML file here</p>
+        <p className="mt-2 font-semibold" aria-live="polite">
+          {preparing ? "Preparing images…" : "Drop a CSV or HTML file here"}
+        </p>
         <p className="mt-1 text-sm text-stone-500">.csv, .tsv, .txt, .html</p>
         <button
           type="button"
@@ -211,7 +237,8 @@ export function Importer() {
             <div className="font-semibold">HTML template ↓</div>
             <p className="mt-1 text-sm text-stone-500">
               One <code>.card</code> block per flashcard. Also reads{" "}
-              <code>&lt;dl&gt;</code> lists and two-column tables.
+              <code>&lt;dl&gt;</code> lists and two-column tables. Images work
+              too, as <code>https://</code> links or embedded in the file.
             </p>
           </a>
         </div>
@@ -247,7 +274,7 @@ export function Importer() {
               className="btn-primary"
               disabled={!pasted.trim()}
               onClick={() =>
-                handle(
+                void handle(
                   "Pasted text",
                   pasted,
                   pasteFormat === "auto" ? undefined : pasteFormat,

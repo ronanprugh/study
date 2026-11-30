@@ -15,18 +15,19 @@ export function sample<T>(items: readonly T[], n: number, rand = Math.random) {
 
 /**
  * Multiple-choice options for `answer`: the answer plus up to `count - 1`
- * distinct distractors drawn from `pool`, shuffled.
+ * distractors from `pool` that are distinct by `keyOf`, shuffled.
  */
-export function buildChoices(
-  answer: string,
-  pool: readonly string[],
+export function buildChoices<T>(
+  answer: T,
+  pool: readonly T[],
   count = 4,
   rand = Math.random,
-): string[] {
-  const seen = new Set([answer.trim().toLowerCase()]);
-  const distractors: string[] = [];
+  keyOf: (item: T) => string = (item) => String(item).trim().toLowerCase(),
+): T[] {
+  const seen = new Set([keyOf(answer)]);
+  const distractors: T[] = [];
   for (const option of shuffle(pool, rand)) {
-    const key = option.trim().toLowerCase();
+    const key = keyOf(option);
     if (seen.has(key)) continue;
     seen.add(key);
     distractors.push(option);

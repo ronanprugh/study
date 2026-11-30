@@ -32,6 +32,8 @@ export default async function EditSetPage({
             id: c.id,
             term: c.term,
             definition: c.definition,
+            termImage: c.termImage,
+            definitionImage: c.definitionImage,
           })),
         }}
       />
