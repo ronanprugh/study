@@ -6,6 +6,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { CARD_STATUSES, cards, studySets, type CardStatus } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
+import { RECENT_RESULTS_LIMIT } from "@/lib/study/accuracy";
 import { setInputSchema, type SetInput } from "./validation";
 
 export type SaveSetResult = { error: string } | undefined;
@@ -150,6 +151,7 @@ export async function resetProgress(setId: string): Promise<void> {
       status: "new",
       timesCorrect: 0,
       timesIncorrect: 0,
+      recentResults: "",
       lastReviewedAt: null,
     })
     .where(eq(cards.setId, setId));
@@ -188,6 +190,12 @@ export async function recordResults(
           : r.correct === false
             ? { timesIncorrect: sql`${cards.timesIncorrect} + 1` }
             : {}),
+        // Graded answers also go into the rolling recent-results window.
+        ...(typeof r.correct === "boolean"
+          ? {
+              recentResults: sql`right(${cards.recentResults} || ${r.correct ? "1" : "0"}, ${RECENT_RESULTS_LIMIT})`,
+            }
+          : {}),
       })
       .where(and(eq(cards.id, r.cardId), eq(cards.setId, setId)));
   }
@@ -195,6 +203,29 @@ export async function recordResults(
     .update(studySets)
     .set({ lastStudiedAt: now })
     .where(eq(studySets.id, setId));
+}
+
+/**
+ * Manually marks a card mastered, or unmarks it (back to learning, or to
+ * new if it has never been answered).
+ */
+export async function setCardMastered(
+  setId: string,
+  cardId: string,
+  mastered: boolean,
+): Promise<void> {
+  const user = await requireUser();
+  await ownedSetOrThrow(user.id, setId);
+  await db
+    .update(cards)
+    .set({
+      status: mastered
+        ? "mastered"
+        : sql`case when ${cards.timesCorrect} + ${cards.timesIncorrect} = 0 then 'new' else 'learning' end`,
+    })
+    .where(and(eq(cards.id, cardId), eq(cards.setId, setId)));
+  revalidatePath(`/sets/${setId}`);
+  revalidatePath("/");
 }
 
 /** Records a Match time; returns the (possibly new) best time. */

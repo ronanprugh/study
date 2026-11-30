@@ -9,7 +9,8 @@ Flashcard study sets at **[ronanprugh.com/study](https://ronanprugh.com/study)**
   - **Flashcards:** flip cards, sort into "know it" / "still learning", then re-run just the ones you missed.
   - **Learn:** multiple choice, then type the answer; a card is mastered after both.
   - **Match:** pair terms with definitions against the clock; best time is saved.
-- **Progress:** each card is tracked as not studied → learning → mastered.
+  - **Quiz:** choose to answer with the term or the definition, then type every answer (typo-tolerant, with an "I was right" override). Ends with a score and a list of misses to retry. A direction is only offered when every answer on that side is text under 100 characters.
+- **Progress:** each card is tracked as not studied → learning → mastered, and can be marked mastered (or unmarked) by hand from the set page. The set page also shows each card's percent correct over its last 20 graded answers (Learn and Quiz).
 
 ## Import formats
 

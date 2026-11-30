@@ -49,6 +49,11 @@ export const cards = pgTable(
     status: text("status", { enum: CARD_STATUSES }).notNull().default("new"),
     timesCorrect: integer("times_correct").notNull().default(0),
     timesIncorrect: integer("times_incorrect").notNull().default(0),
+    /**
+     * Last RECENT_RESULTS_LIMIT graded answers (Learn and Quiz), oldest
+     * first: "1" = correct, "0" = wrong. See lib/study/accuracy.ts.
+     */
+    recentResults: text("recent_results").notNull().default(""),
     lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
   },
   (t) => [index("cards_set_idx").on(t.setId, t.position)],

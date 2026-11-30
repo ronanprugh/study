@@ -20,19 +20,21 @@ A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/s
 - **Database:** Postgres via Drizzle ORM. Schemas in `db/schema/`, generated migrations in `db/migrations/` (committed). Production uses Neon's HTTP driver (no interactive transactions — don't use `db.transaction`); local dev uses postgres.js against the Docker container in `docker-compose.yml`.
 - **Auth:** Hand-rolled username/password (no Auth.js). scrypt password hashes (`lib/auth/password.ts`); opaque session tokens in an httpOnly cookie scoped to `/study`, stored SHA-256-hashed in `sessions` (`lib/auth/session.ts`). Pages call `requireUser()`; every query filters by the signed-in user's id.
 - **Card images:** optional `termImage` / `definitionImage` per card, stored as links only (`https://` or `data:image/…;base64`), never uploaded or hosted. The allow-list and size cap live in `lib/images.ts` and are enforced in zod validation. Render them with `components/card-face.tsx` (plain `<img>`, `referrerPolicy="no-referrer"`). A side may be image-only, so anything that needs text (Learn's typed stage) must check `writtenQuestion()` in `lib/study/learn.ts`.
+- **Progress:** `cards.status` (new → learning → mastered; users can also set mastered by hand via `setCardMastered`), lifetime `times_correct`/`times_incorrect`, and `recent_results`: the last 20 graded answers as a "1"/"0" string, appended in SQL by `recordResults` whenever a result has `correct` set (Learn and Quiz do; Flashcards self-sorting doesn't). Record an answer once, when the user moves on, so "I was right" overrides don't leave a miss behind.
+- **Quiz:** a direction (answer with term or definition) is only available if every card's answer on that side is text under `QUIZ_MAX_ANSWER_LENGTH` (100) characters — see `lib/study/quiz.ts`.
 - **Package manager:** pnpm.
 
 ```
 app/                  routes (all under basePath /study)
   account               change password (signs out other sessions)
   api/sets/[id]/export  CSV download
-  sets/[id]/{flashcards,learn,match,edit}
+  sets/[id]/{flashcards,learn,match,quiz,edit}
 components/           client UI (study modes, editor, importer)
 lib/
   auth/               password hashing, sessions, login/signup actions
   sets/               queries, server actions, zod validation
   import/             CSV + HTML parsers (run in the browser), CSV export
-  study/              grading, shuffling, Learn-mode queue logic
+  study/              grading, shuffling, Learn queue, quiz eligibility, recent accuracy
 db/                   Drizzle client, schema, migrations
 scripts/              dev-setup (starts local DB + migrates), db-migrate
 public/templates/     downloadable CSV + HTML import templates
