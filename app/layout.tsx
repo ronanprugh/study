@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Logo } from "@/components/logo";
 import { getCurrentUser } from "@/lib/auth/session";
 import { logout } from "@/lib/auth/actions";
 import "./globals.css";
@@ -18,10 +19,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0a09" },
-  ],
+  themeColor: "#ffffff",
+  colorScheme: "light",
 };
 
 export default async function RootLayout({
@@ -33,18 +32,13 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} min-h-dvh font-sans`}
       >
-        <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-stone-50/85 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-stone-800/80 dark:bg-stone-950/85">
+        <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
             <Link
               href="/"
               className="flex items-center gap-2 font-semibold tracking-tight"
             >
-              <span
-                aria-hidden
-                className="grid size-7 place-items-center rounded-lg bg-teal-700 text-sm font-bold text-white dark:bg-teal-500 dark:text-stone-950"
-              >
-                S
-              </span>
+              <Logo className="size-8" />
               Study
             </Link>
             {user ? (
@@ -61,7 +55,7 @@ export default async function RootLayout({
                 >
                   New set
                 </Link>
-                <span className="hidden px-2 text-stone-500 md:inline dark:text-stone-400">
+                <span className="hidden px-2 text-stone-500 md:inline">
                   @{user.username}
                 </span>
                 <form action={logout}>

@@ -23,9 +23,9 @@ function Landing() {
     <div className="py-6 sm:py-14">
       <h1 className="max-w-2xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
         Make a set. Study it three ways.{" "}
-        <span className="text-teal-700 dark:text-teal-400">Remember it.</span>
+        <span className="text-teal-700">Remember it.</span>
       </h1>
-      <p className="mt-4 max-w-xl text-lg text-stone-600 dark:text-stone-400">
+      <p className="mt-4 max-w-xl text-lg text-stone-600">
         Build flashcard sets by hand or import them from a CSV or HTML file,
         then track what you’ve mastered.
       </p>
@@ -41,9 +41,7 @@ function Landing() {
         {modes.map((m) => (
           <li key={m.name} className="surface p-5">
             <h2 className="font-semibold">{m.name}</h2>
-            <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-              {m.text}
-            </p>
+            <p className="mt-1 text-sm text-stone-600">{m.text}</p>
           </li>
         ))}
       </ul>
@@ -65,7 +63,7 @@ export default async function HomePage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Your study sets
           </h1>
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+          <p className="mt-1 text-sm text-stone-500">
             {sets.length === 0
               ? "Nothing here yet."
               : `${sets.length} ${sets.length === 1 ? "set" : "sets"}`}
@@ -84,7 +82,7 @@ export default async function HomePage() {
       {sets.length === 0 ? (
         <div className="surface flex flex-col items-center px-6 py-14 text-center">
           <h2 className="text-lg font-semibold">Create your first set</h2>
-          <p className="mt-1 max-w-sm text-sm text-stone-500 dark:text-stone-400">
+          <p className="mt-1 max-w-sm text-sm text-stone-500">
             Type cards in yourself, or import a CSV or HTML file. Templates for
             both are on the import page.
           </p>

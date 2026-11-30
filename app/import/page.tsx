@@ -9,7 +9,7 @@ export default async function ImportPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Import a study set</h1>
-      <p className="mt-1 mb-6 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-1 mb-6 text-sm text-stone-500">
         Upload a CSV or HTML file. You can review and edit every card before
         it’s saved.
       </p>

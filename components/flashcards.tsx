@@ -107,13 +107,13 @@ export function Flashcards({ setId, cards }: Props) {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="font-medium tabular-nums text-stone-600 dark:text-stone-400">
+        <span className="font-medium tabular-nums text-stone-600">
           {Math.min(index + 1, deck.length)} / {deck.length}
         </span>
         <div className="flex gap-1">
           <button
             type="button"
-            className={`btn-ghost ${shuffled ? "text-teal-700 dark:text-teal-400" : ""}`}
+            className={`btn-ghost ${shuffled ? "text-teal-700" : ""}`}
             aria-pressed={shuffled}
             onClick={toggleShuffle}
           >
@@ -121,7 +121,7 @@ export function Flashcards({ setId, cards }: Props) {
           </button>
           <button
             type="button"
-            className={`btn-ghost ${definitionFirst ? "text-teal-700 dark:text-teal-400" : ""}`}
+            className={`btn-ghost ${definitionFirst ? "text-teal-700" : ""}`}
             aria-pressed={definitionFirst}
             onClick={() => {
               setDefinitionFirst((d) => !d);
@@ -133,9 +133,9 @@ export function Flashcards({ setId, cards }: Props) {
         </div>
       </div>
 
-      <div className="mb-4 h-1 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
+      <div className="mb-4 h-1 overflow-hidden rounded-full bg-stone-200">
         <div
-          className="h-full bg-teal-600 transition-[width] duration-300 dark:bg-teal-400"
+          className="h-full bg-teal-600 transition-[width] duration-300"
           style={{ width: `${(index / deck.length) * 100}%` }}
         />
       </div>
@@ -150,12 +150,12 @@ export function Flashcards({ setId, cards }: Props) {
               ? "You know every card in this round!"
               : "Round complete"}
           </h2>
-          <p className="mt-2 text-stone-600 dark:text-stone-400">
-            <span className="font-semibold text-teal-700 dark:text-teal-400">
+          <p className="mt-2 text-stone-600">
+            <span className="font-semibold text-teal-700">
               {knowCount} know it
             </span>{" "}
             ·{" "}
-            <span className="font-semibold text-amber-700 dark:text-amber-400">
+            <span className="font-semibold text-amber-700">
               {learningCards.length} still learning
             </span>
             {deck.length - knowCount - learningCards.length > 0
@@ -234,14 +234,14 @@ export function Flashcards({ setId, cards }: Props) {
           </button>
           <button
             type="button"
-            className="btn border-2 border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950"
+            className="btn border-2 border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100"
             onClick={() => mark("learning")}
           >
             Still learning <span className="kbd hidden sm:inline">1</span>
           </button>
           <button
             type="button"
-            className="btn border-2 border-teal-600 bg-teal-50 text-teal-900 hover:bg-teal-100 dark:border-teal-500 dark:bg-teal-950/40 dark:text-teal-200 dark:hover:bg-teal-950"
+            className="btn border-2 border-teal-600 bg-teal-50 text-teal-900 hover:bg-teal-100"
             onClick={() => mark("know")}
           >
             Know it <span className="kbd hidden sm:inline">2</span>

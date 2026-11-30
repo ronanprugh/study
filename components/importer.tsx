@@ -80,16 +80,14 @@ export function Importer() {
             {parsed.title || "Untitled set"}
           </h2>
           {parsed.description ? (
-            <p className="mt-1 text-stone-600 dark:text-stone-400">
-              {parsed.description}
-            </p>
+            <p className="mt-1 text-stone-600">{parsed.description}</p>
           ) : null}
-          <p className="mt-3 font-medium text-teal-700 dark:text-teal-400">
+          <p className="mt-3 font-medium text-teal-700">
             {parsed.cards.length} {parsed.cards.length === 1 ? "card" : "cards"}{" "}
             found
           </p>
           {parsed.warnings.length > 0 ? (
-            <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+            <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               {parsed.warnings.map((w) => (
                 <li key={w}>⚠︎ {w}</li>
               ))}
@@ -120,7 +118,7 @@ export function Importer() {
             >
               <span className="text-stone-400 tabular-nums">{i + 1}</span>
               <span className="font-medium whitespace-pre-wrap">{c.term}</span>
-              <span className="whitespace-pre-wrap text-stone-600 dark:text-stone-300">
+              <span className="whitespace-pre-wrap text-stone-600">
                 {c.definition}
               </span>
             </li>
@@ -150,9 +148,7 @@ export function Importer() {
           if (file) void readFile(file);
         }}
         className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition ${
-          dragging
-            ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40"
-            : "border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900"
+          dragging ? "border-teal-600 bg-teal-50" : "border-stone-300 bg-white"
         }`}
       >
         <div className="text-3xl" aria-hidden>
@@ -184,7 +180,7 @@ export function Importer() {
       {error ? (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {error}
         </p>
@@ -192,17 +188,17 @@ export function Importer() {
 
       <div className="surface p-5">
         <h2 className="font-semibold">Templates</h2>
-        <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+        <p className="mt-1 text-sm text-stone-600">
           Download a template, fill it in, and upload it above.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <a
             href={withBase("/templates/flashcards-template.csv")}
             download
-            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800"
+            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50"
           >
             <div className="font-semibold">CSV template ↓</div>
-            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            <p className="mt-1 text-sm text-stone-500">
               Column 1 term, column 2 definition. Works with Excel, Google
               Sheets and Numbers. Tab-separated text works too.
             </p>
@@ -210,10 +206,10 @@ export function Importer() {
           <a
             href={withBase("/templates/flashcards-template.html")}
             download
-            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800"
+            className="rounded-xl border border-stone-200 p-4 transition hover:border-teal-600/50 hover:bg-stone-50"
           >
             <div className="font-semibold">HTML template ↓</div>
-            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+            <p className="mt-1 text-sm text-stone-500">
               One <code>.card</code> block per flashcard. Also reads{" "}
               <code>&lt;dl&gt;</code> lists and two-column tables.
             </p>

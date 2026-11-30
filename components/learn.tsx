@@ -155,15 +155,15 @@ export function Learn({ setId, cards }: Props) {
 
   const header = (
     <div className="mb-6">
-      <div className="mb-2 flex justify-between text-sm text-stone-600 dark:text-stone-400">
+      <div className="mb-2 flex justify-between text-sm text-stone-600">
         <span>Round {roundNumber}</span>
         <span className="tabular-nums">
           {mastered} / {total} mastered
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-800">
+      <div className="h-2 overflow-hidden rounded-full bg-stone-200">
         <div
-          className="h-full bg-teal-600 transition-[width] duration-500 dark:bg-teal-400"
+          className="h-full bg-teal-600 transition-[width] duration-500"
           style={{ width: `${progress * 100}%` }}
         />
       </div>
@@ -213,7 +213,7 @@ export function Learn({ setId, cards }: Props) {
         {header}
         <div className="surface p-8 text-center">
           <h2 className="text-xl font-bold">Round {roundNumber} done</h2>
-          <p className="mt-2 text-stone-600 dark:text-stone-400">
+          <p className="mt-2 text-stone-600">
             {roundCorrect} correct · {pool.length} cards left to master
           </p>
           <button
@@ -238,7 +238,7 @@ export function Learn({ setId, cards }: Props) {
         <div className="flex items-center justify-between text-xs font-medium tracking-wide text-stone-400 uppercase">
           <span>{stage === 0 ? "Term" : "Definition"}</span>
           {card.status === "learning" ? (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 normal-case dark:bg-amber-950 dark:text-amber-300">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 normal-case">
               Keep practicing
             </span>
           ) : null}
@@ -274,15 +274,15 @@ export function Learn({ setId, cards }: Props) {
                       onClick={() => answerChoice(choice)}
                       className={`flex h-full min-h-14 w-full items-start gap-3 rounded-xl border-2 p-3 text-left text-sm transition ${
                         state === "right"
-                          ? "border-teal-600 bg-teal-50 dark:bg-teal-950/50"
+                          ? "border-teal-600 bg-teal-50"
                           : state === "wrong"
-                            ? "border-red-500 bg-red-50 dark:bg-red-950/40"
+                            ? "border-red-500 bg-red-50"
                             : state === "dim"
-                              ? "border-stone-200 opacity-50 dark:border-stone-800"
-                              : "border-stone-200 hover:border-teal-600/60 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800"
+                              ? "border-stone-200 opacity-50"
+                              : "border-stone-200 hover:border-teal-600/60 hover:bg-stone-50"
                       }`}
                     >
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-semibold text-stone-600">
                         {i + 1}
                       </span>
                       <span className="line-clamp-5 whitespace-pre-wrap">
@@ -304,9 +304,9 @@ export function Learn({ setId, cards }: Props) {
               ref={inputRef}
               className={`input ${
                 feedback?.kind === "correct"
-                  ? "border-teal-600 bg-teal-50 dark:bg-teal-950/40"
+                  ? "border-teal-600 bg-teal-50"
                   : feedback?.kind === "wrong"
-                    ? "border-red-500 bg-red-50 dark:bg-red-950/40"
+                    ? "border-red-500 bg-red-50"
                     : ""
               }`}
               value={typed}
@@ -317,7 +317,7 @@ export function Learn({ setId, cards }: Props) {
               spellCheck={false}
             />
             {feedback?.kind === "correct" ? (
-              <p className="mt-3 text-sm font-medium text-teal-700 dark:text-teal-400">
+              <p className="mt-3 text-sm font-medium text-teal-700">
                 Correct!{" "}
                 {feedback.given?.trim() !== card.term.trim()
                   ? `(“${card.term}”)`
@@ -348,9 +348,7 @@ export function Learn({ setId, cards }: Props) {
         {feedback?.kind === "wrong" ? (
           <div
             className={
-              stage === 1
-                ? "mt-6 rounded-xl bg-stone-100 p-4 dark:bg-stone-800/60"
-                : "mt-4"
+              stage === 1 ? "mt-6 rounded-xl bg-stone-100 p-4" : "mt-4"
             }
           >
             {stage === 1 ? (
@@ -358,13 +356,13 @@ export function Learn({ setId, cards }: Props) {
                 <p className="text-xs font-medium tracking-wide text-stone-500 uppercase">
                   Correct answer
                 </p>
-                <p className="mt-1 font-semibold whitespace-pre-wrap text-teal-800 dark:text-teal-300">
+                <p className="mt-1 font-semibold whitespace-pre-wrap text-teal-800">
                   {card.term}
                 </p>
                 {feedback.given ? (
                   <p className="mt-2 text-sm text-stone-500">
                     You said:{" "}
-                    <span className="text-red-600 line-through dark:text-red-400">
+                    <span className="text-red-600 line-through">
                       {feedback.given}
                     </span>
                   </p>

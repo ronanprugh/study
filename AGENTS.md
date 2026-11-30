@@ -16,7 +16,7 @@ A flashcard study app served at **ronanprugh.com/study** (Next.js `basePath: "/s
 
 - **Framework:** Next.js 16, App Router only. Server components by default; client components marked with `"use client"`.
 - **Language:** TypeScript, `strict`. No `any`, no `@ts-ignore`.
-- **Styling:** Tailwind CSS v4, CSS-first config in `app/globals.css`. Shared classes (`btn-primary`, `input`, `surface`, …) are `@utility` definitions there. Dark mode follows `prefers-color-scheme`. Mobile-first; `min-h-dvh`; touch targets ≥ 44px (`min-h-11`).
+- **Styling:** Tailwind CSS v4, CSS-first config in `app/globals.css`. Shared classes (`btn-primary`, `input`, `surface`, …) are `@utility` definitions there. Light theme only (white background, `color-scheme: light`); don't add `dark:` variants. The logo is `components/logo.tsx`, mirrored in `app/icon.svg` (favicon). Mobile-first; `min-h-dvh`; touch targets ≥ 44px (`min-h-11`).
 - **Database:** Postgres via Drizzle ORM. Schemas in `db/schema/`, generated migrations in `db/migrations/` (committed). Production uses Neon's HTTP driver (no interactive transactions — don't use `db.transaction`); local dev uses postgres.js against the Docker container in `docker-compose.yml`.
 - **Auth:** Hand-rolled username/password (no Auth.js). scrypt password hashes (`lib/auth/password.ts`); opaque session tokens in an httpOnly cookie scoped to `/study`, stored SHA-256-hashed in `sessions` (`lib/auth/session.ts`). Pages call `requireUser()`; every query filters by the signed-in user's id.
 - **Package manager:** pnpm.

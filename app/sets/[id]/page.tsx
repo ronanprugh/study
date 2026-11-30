@@ -18,9 +18,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 const STATUS_STYLES = {
-  new: "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300",
-  learning: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  mastered: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+  new: "bg-stone-100 text-stone-600",
+  learning: "bg-amber-100 text-amber-800",
+  mastered: "bg-teal-100 text-teal-800",
 } as const;
 
 const STATUS_LABELS = {
@@ -75,7 +75,7 @@ export default async function SetPage({ params }: Params) {
         {set.title}
       </h1>
       {set.description ? (
-        <p className="mt-2 max-w-2xl whitespace-pre-wrap text-stone-600 dark:text-stone-400">
+        <p className="mt-2 max-w-2xl whitespace-pre-wrap text-stone-600">
           {set.description}
         </p>
       ) : null}
@@ -88,7 +88,7 @@ export default async function SetPage({ params }: Params) {
               className="surface flex items-center gap-3 p-4 opacity-50"
               title="Needs at least 2 cards"
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-stone-100 text-xl dark:bg-stone-800">
+              <span className="grid size-10 place-items-center rounded-xl bg-stone-100 text-xl">
                 {m.icon}
               </span>
               <div>
@@ -102,14 +102,12 @@ export default async function SetPage({ params }: Params) {
               href={m.href}
               className="surface group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-teal-600/50 hover:shadow-md"
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-xl text-teal-700 group-hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300">
+              <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-xl text-teal-700 group-hover:bg-teal-100">
                 {m.icon}
               </span>
               <div>
                 <div className="font-semibold">{m.name}</div>
-                <div className="text-sm text-stone-500 dark:text-stone-400">
-                  {m.text}
-                </div>
+                <div className="text-sm text-stone-500">{m.text}</div>
               </div>
             </Link>
           ),
@@ -164,7 +162,7 @@ export default async function SetPage({ params }: Params) {
               className="surface grid gap-2 p-4 sm:grid-cols-[1fr_2fr_auto] sm:items-start sm:gap-6"
             >
               <div className="font-medium whitespace-pre-wrap">{c.term}</div>
-              <div className="whitespace-pre-wrap text-stone-600 dark:text-stone-300">
+              <div className="whitespace-pre-wrap text-stone-600">
                 {c.definition}
               </div>
               <span

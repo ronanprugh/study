@@ -16,7 +16,7 @@ export function StudyHeader({
       <div className="min-w-0">
         <Link
           href={`/sets/${setId}`}
-          className="text-sm text-stone-500 hover:text-teal-700 dark:text-stone-400 dark:hover:text-teal-400"
+          className="text-sm text-stone-500 hover:text-teal-700"
         >
           ← {title}
         </Link>

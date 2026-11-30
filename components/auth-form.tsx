@@ -13,9 +13,7 @@ type Props = {
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return (
-    <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{message}</p>
-  );
+  return <p className="mt-1.5 text-sm text-red-600">{message}</p>;
 }
 
 export function AuthForm({ mode, action, requireCode, next }: Props) {
@@ -28,7 +26,7 @@ export function AuthForm({ mode, action, requireCode, next }: Props) {
       <h1 className="text-2xl font-bold tracking-tight">
         {isSignup ? "Create your account" : "Welcome back"}
       </h1>
-      <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-1 text-sm text-stone-500">
         {isSignup
           ? "Pick a username and password to start saving study sets."
           : "Log in to get back to your study sets."}
@@ -109,7 +107,7 @@ export function AuthForm({ mode, action, requireCode, next }: Props) {
         {state?.error ? (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
           >
             {state.error}
           </p>
@@ -126,11 +124,11 @@ export function AuthForm({ mode, action, requireCode, next }: Props) {
         </button>
       </form>
 
-      <p className="mt-4 text-center text-sm text-stone-500 dark:text-stone-400">
+      <p className="mt-4 text-center text-sm text-stone-500">
         {isSignup ? "Already have an account? " : "New here? "}
         <Link
           href={isSignup ? "/login" : "/signup"}
-          className="font-medium text-teal-700 hover:underline dark:text-teal-400"
+          className="font-medium text-teal-700 hover:underline"
         >
           {isSignup ? "Log in" : "Create an account"}
         </Link>

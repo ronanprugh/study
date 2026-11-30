@@ -243,13 +243,10 @@ export function SetEditor({
         + Add card
       </button>
 
-      <div className="sticky bottom-0 -mx-4 border-t border-stone-200 bg-stone-50/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
+      <div className="sticky bottom-0 -mx-4 border-t border-stone-200 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
         <div className="flex flex-wrap items-center justify-end gap-3">
           {error ? (
-            <p
-              role="alert"
-              className="mr-auto text-sm text-red-600 dark:text-red-400"
-            >
+            <p role="alert" className="mr-auto text-sm text-red-600">
               {error}
             </p>
           ) : null}

@@ -134,7 +134,7 @@ export function Match({
             <h2 className="mt-3 text-3xl font-bold tabular-nums">
               {formatDuration(finalMs)}
             </h2>
-            <p className="mt-1 text-stone-600 dark:text-stone-400">
+            <p className="mt-1 text-stone-600">
               {newBest
                 ? "New personal best!"
                 : `Best: ${formatDuration(best ?? finalMs)}`}
@@ -144,12 +144,12 @@ export function Match({
         ) : (
           <>
             <h2 className="text-xl font-bold">Ready to match?</h2>
-            <p className="mt-2 text-stone-600 dark:text-stone-400">
+            <p className="mt-2 text-stone-600">
               Pair each term with its definition as fast as you can. Wrong pairs
               add {PENALTY_MS / 1000} second.
             </p>
             {best !== null ? (
-              <p className="mt-2 text-sm font-medium text-teal-700 dark:text-teal-400">
+              <p className="mt-2 text-sm font-medium text-teal-700">
                 Your best: {formatDuration(best)}
               </p>
             ) : null}
@@ -200,10 +200,10 @@ export function Match({
                   isMatched
                     ? "pointer-events-none scale-90 border-transparent opacity-0"
                     : isWrong
-                      ? "animate-[shake_0.35s] border-red-500 bg-red-50 dark:bg-red-950/50"
+                      ? "animate-[shake_0.35s] border-red-500 bg-red-50"
                       : isSelected
-                        ? "border-teal-600 bg-teal-50 shadow-md dark:bg-teal-950/60"
-                        : "border-stone-200 bg-white shadow-sm hover:border-teal-600/50 dark:border-stone-800 dark:bg-stone-900"
+                        ? "border-teal-600 bg-teal-50 shadow-md"
+                        : "border-stone-200 bg-white shadow-sm hover:border-teal-600/50"
                 } ${tile.kind === "term" ? "font-semibold" : ""}`}
               >
                 <span className="line-clamp-5">{tile.text}</span>

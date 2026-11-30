@@ -54,13 +54,13 @@ export function SetList({ sets }: { sets: SetListItem[] }) {
               <li key={s.id}>
                 <Link
                   href={`/sets/${s.id}`}
-                  className="surface group flex h-full flex-col p-4 transition hover:-translate-y-0.5 hover:border-teal-600/50 hover:shadow-md dark:hover:border-teal-400/50"
+                  className="surface group flex h-full flex-col p-4 transition hover:-translate-y-0.5 hover:border-teal-600/50 hover:shadow-md"
                 >
-                  <h2 className="line-clamp-2 font-semibold group-hover:text-teal-800 dark:group-hover:text-teal-300">
+                  <h2 className="line-clamp-2 font-semibold group-hover:text-teal-800">
                     {s.title}
                   </h2>
                   {s.description ? (
-                    <p className="mt-1 line-clamp-2 text-sm text-stone-500 dark:text-stone-400">
+                    <p className="mt-1 line-clamp-2 text-sm text-stone-500">
                       {s.description}
                     </p>
                   ) : null}
@@ -70,7 +70,7 @@ export function SetList({ sets }: { sets: SetListItem[] }) {
                       learning={s.learningCount}
                       total={s.cardCount}
                     />
-                    <div className="mt-2 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+                    <div className="mt-2 flex items-center justify-between text-xs text-stone-500">
                       <span>
                         {s.cardCount} {s.cardCount === 1 ? "card" : "cards"} ·{" "}
                         {pct}% mastered
